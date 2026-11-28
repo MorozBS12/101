@@ -2134,7 +2134,7 @@ function tournamentsPage(id){
         <input id="tmCreator" placeholder="Кто создаёт - ник или Discord ID" maxlength="40" autocomplete="off">
         <input id="tmName" placeholder="Название (необязательно)" maxlength="60" autocomplete="off">
         <select id="tmKind" style="padding:10px;border-radius:8px;border:1px solid var(--edge);background:var(--slate-2);color:var(--ink);font:inherit">
-          <option value="">Обычный</option><option value="weekly">Еженедельный (призы монетками)</option><option value="major">Мажор</option>
+          <option value="">Обычный</option><option value="weekly">Еженедельный</option><option value="major">Мажор</option>
         </select>
         <select id="tmFormat" style="padding:10px;border-radius:8px;border:1px solid var(--edge);background:var(--slate-2);color:var(--ink);font:inherit">
           <option value="single">На выбывание</option><option value="double">Двойное выбывание</option><option value="swiss">Швейцарская система</option>
@@ -2202,7 +2202,10 @@ function tmView(t){
     html += `<div class="br-t">Гранд-финал</div>` + tmBracket(t, adm, t.gf || [], 'g', () => 'Гранд-финал', true);
   } else if(t.format === 'swiss'){
     html += tmSwiss(t, adm);
-  } else html += tmBracket(t, adm);
+  } else {
+    html += tmBracket(t, adm);
+    if(t.third) html += `<div class="br-t">Матч за 3 место</div>` + tmBracket(t, adm, t.third, 't', () => '3 место', false, true);
+  }
   return html;
 }
 
@@ -2251,13 +2254,13 @@ function tmBracket(t, adm, roundsArg, st = 'w', nameOf, withChamp = true, flat =
 }
 
 function tmDialog(t, r, i, st = 'w'){
-  const arr = st === 'l' ? t.lrounds : st === 'g' ? t.gf : st === 's' ? t.srounds : t.rounds;
+  const arr = st === 'l' ? t.lrounds : st === 'g' ? t.gf : st === 's' ? t.srounds : st === 't' ? t.third : t.rounds;
   const m = arr[r][i];
   tmDlg = {t, r, i, w: m.w || null};
   const ov = document.createElement('div');
   ov.className = 'tm-ov';
   ov.innerHTML = `<div class="tm-dlg" role="dialog">
-    <h4>${st === 'g' ? 'Гранд-финал' : st === 'l' ? 'Нижняя сетка, раунд ' + (r + 1) : st === 's' ? 'Раунд ' + (r + 1) : roundName(r, t.rounds.length)}</h4>
+    <h4>${st === 't' ? 'Матч за 3 место' : st === 'g' ? 'Гранд-финал' : st === 'l' ? 'Нижняя сетка, раунд ' + (r + 1) : st === 's' ? 'Раунд ' + (r + 1) : roundName(r, t.rounds.length)}</h4>
     <p>Выбери, кто выиграл, и запиши счёт.</p>
     <div class="tm-pick">
       <button type="button" data-w="a" class="${m.w === 'a' ? 'on' : ''}"><img src="https://mc-heads.net/avatar/${encodeURIComponent(m.a)}/112" alt=""><span>${esc(m.a)}</span></button>
@@ -2287,7 +2290,7 @@ function tmDialog(t, r, i, st = 'w'){
       const winner = m[tmDlg.w];
       document.removeEventListener('keydown', onKey);
       ov.remove();
-      tmApi('result', {id: t.id, st, r, m: i, w: tmDlg.w, sa: +sa, sb: +sb}, `${winner} ${st === 's' ? 'выиграл' : 'проходит дальше'} (${sa}:${sb})`);
+      tmApi('result', {id: t.id, st, r, m: i, w: tmDlg.w, sa: +sa, sb: +sb}, `${winner} ${st === 's' ? 'выиграл' : st === 't' ? 'занял 3 место' : 'проходит дальше'} (${sa}:${sb})`);
     }
   });
   setTimeout(() => ov.querySelector('#tmSa').focus(), 30);
@@ -2451,7 +2454,7 @@ document.addEventListener('click', async e => {
 function balanceBody(u){
   if(!u) return `<div class="lgn"><p>Войди, чтобы копить монетки.</p><a class="btn1" href="#/login">${IC.ds} Войти через Discord</a></div>`;
   const rows = (u.log || []).map(l => `<div><span>${esc(l.r)}</span><span class="${l.a > 0 ? 'pl' : 'mi'}">${l.a > 0 ? '+' : ''}${l.a}</span></div>`).join('') || '<div><span>Пока пусто</span></div>';
-  const earn = [['Тест', '+5, тир вырос +10'], ['Тестеру за тест', '+5'], ['Еженедельный турнир', '150 / 90 / 50, участие 10'], ['Вход на сайт', '+5, 7-й день +10'], ['Угадай тир', '+5'], ['Угадай игрока', '+10'], ['Прогноз угадан', 'ставка x коэффициент']]
+  const earn = [['Тест', '+5, тир вырос +10'], ['Тестеру за тест', '+5'], ['Турнир: 1 / 2 / 3 место', '150 / 90 / 50, участие 10'], ['Вход на сайт', '+5, 7-й день +10'], ['Угадай тир', '+5'], ['Угадай игрока', '+10'], ['Прогноз угадан', 'ставка x коэффициент']]
     .map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');
   return `<div class="wallet"><div class="c3d"><div class="spin">${[0,1,2,3,4,5].map(i => `<img class="${i && i < 5 ? 'e' : ''}" src="${COIN}" alt="" style="transform:translateZ(${(i - 2.5) * 1.6}px)${i === 5 ? ' rotateY(180deg)' : ''}">`).join('')}</div></div>
     <div><small>Баланс</small><div class="big">${u.coins}</div></div></div>
