@@ -675,6 +675,13 @@ img[data-skin]:not([data-ok]){animation:pulse 1.1s ease-in-out infinite;border-r
 .rd:not(:last-child) .mw:nth-child(even):after{top:0;bottom:50%;border-top:0;border-radius:0 0 6px 0}
 .rd:not(:first-child) .mw:before{content:'';position:absolute;left:-15px;top:50%;width:14px;border-top:2px solid var(--edge)}
 .rd.champ .mw:before{left:-15px}
+.br.flat .mw:after,.br.flat .mw:before{display:none}
+.br-t{font-family:'Pixelify Sans',system-ui,sans-serif;font-size:20px;font-weight:600;margin:26px 0 0}
+.sw-t{width:100%;max-width:620px;border-collapse:collapse;margin-top:14px;font-size:14.5px}
+.sw-t th,.sw-t td{padding:9px 8px;border-top:1px solid var(--edge);text-align:left}
+.sw-t th{color:var(--dim);font-weight:500}
+.sw-t .n{text-align:right;font-variant-numeric:tabular-nums}
+.sw-t tr.top td{color:#ecc45c}
 .m{width:100%;background:var(--slate);border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--edge)}
 .m.can{cursor:pointer}
 .m.can:hover{box-shadow:inset 0 0 0 1px var(--dia)}
@@ -2072,6 +2079,7 @@ const tmHead = (n, s = 22) => `<img class="hd" src="https://mc-heads.net/avatar/
 const tierFor = (n, fallback) => { const p = players.find(x => x.name.toLowerCase() === String(n).toLowerCase()); return (p && p.kits.diacart && p.kits.diacart.tier) || fallback || ''; };
 const tchip = t => t ? `<span class="tchip g${tierNum(t)}">${esc(t)}</span>` : '';
 const tmDate = ms => ms ? new Date(ms).toLocaleDateString('ru-RU', {day: 'numeric', month: 'long'}) : '';
+const TM_FMT = {single: 'На выбывание', double: 'Двойное выбывание', swiss: 'Швейцарская система'};
 const roundName = (r, total) => { const left = total - r; return left === 1 ? 'Финал' : left === 2 ? 'Полуфинал' : '1/' + 2 ** (left - 1); };
 const plural = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
 
@@ -2128,13 +2136,16 @@ function tournamentsPage(id){
         <select id="tmKind" style="padding:10px;border-radius:8px;border:1px solid var(--edge);background:var(--slate-2);color:var(--ink);font:inherit">
           <option value="">Обычный</option><option value="weekly">Еженедельный (призы монетками)</option><option value="major">Мажор</option>
         </select>
+        <select id="tmFormat" style="padding:10px;border-radius:8px;border:1px solid var(--edge);background:var(--slate-2);color:var(--ink);font:inherit">
+          <option value="single">На выбывание</option><option value="double">Двойное выбывание</option><option value="swiss">Швейцарская система</option>
+        </select>
         <button type="button" class="tbtn" id="tmCreate">Создать</button>
       </div>${msg}
     </div>` : '';
   const cards = tms.map(t => {
     const n = t.players.length;
     return `<a href="#/tournaments/${t.id}" class="tm-card">
-      <span class="tm-st ${t.status}">${TM_ST[t.status]}</span>${t.kind ? ` <span class="tm-st" style="background:${t.kind === 'major' ? '#ecc45c' : '#5fd8e0'};color:#0b1712">${t.kind === 'major' ? 'Мажор' : 'Еженедельный'}</span>` : ''}
+      <span class="tm-st ${t.status}">${TM_ST[t.status]}</span>${t.kind ? ` <span class="tm-st" style="background:${t.kind === 'major' ? '#ecc45c' : '#5fd8e0'};color:#0b1712">${t.kind === 'major' ? 'Мажор' : 'Еженедельный'}</span>` : ''}${t.format && t.format !== 'single' ? ` <span class="tm-st">${TM_FMT[t.format]}</span>` : ''}
       <h3>${esc(t.name)}</h3>
       <div class="who">Создал ${esc(t.creator)} · ${tmDate(t.createdAt)}</div>
       <div class="tm-heads">${t.players.slice(0, 8).map(p => `<img src="https://mc-heads.net/avatar/${encodeURIComponent(p.name)}/52" alt="" loading="lazy">`).join('')}<span>${n} ${plural(n, 'участник', 'участника', 'участников')}</span></div>
@@ -2153,7 +2164,7 @@ function tmView(t){
       <span class="tm-st ${t.status}">${TM_ST[t.status]}</span>
       <h1>${esc(t.name)}</h1>
       <div class="tm-sub">Создал ${esc(t.creator)} · ${tmDate(t.createdAt)} · ${n} ${plural(n, 'участник', 'участника', 'участников')}</div>
-      <div class="tm-sub">Участвуют: ${tmTiersText(t)}</div>
+      <div class="tm-sub">Участвуют: ${tmTiersText(t)} · ${TM_FMT[t.format || 'single']}</div>
     </div>
     ${adm ? `<div class="tm-tools">${t.status === 'reg' ? `<button type="button" class="tbtn" data-tm="start" ${n < 2 ? 'disabled' : ''}>Начать турнир</button>` : ''}<button type="button" class="tbtn danger" data-tm="delete">Удалить</button></div>` : ''}
   </div>`;
@@ -2183,39 +2194,70 @@ function tmView(t){
   }
 
   if(msg) html += msg;
-  if(adm && t.status !== 'reg') html += `<div class="tm-hint">Нажми на матч, чтобы записать счёт. Победитель сам пройдёт дальше.</div>`;
-  html += tmBracket(t, adm);
+  if(adm && t.status !== 'reg') html += `<div class="tm-hint">${t.format === 'swiss' ? 'Нажми на матч текущего раунда, чтобы записать счёт. Когда все матчи раунда сыграны, бот сам составит пары следующего.' : 'Нажми на матч, чтобы записать счёт. Победитель сам пройдёт дальше.'}</div>`;
+  if(t.format === 'double'){
+    const lt = (t.lrounds || []).length;
+    html += `<div class="br-t">Верхняя сетка</div>` + tmBracket(t, adm, t.rounds, 'w', r => r === t.rounds.length - 1 ? 'Финал верхней' : roundName(r, t.rounds.length), false);
+    html += `<div class="br-t">Нижняя сетка</div>` + tmBracket(t, adm, t.lrounds || [], 'l', r => r === lt - 1 ? 'Финал нижней' : `Раунд ${r + 1}`, false, true);
+    html += `<div class="br-t">Гранд-финал</div>` + tmBracket(t, adm, t.gf || [], 'g', () => 'Гранд-финал', true);
+  } else if(t.format === 'swiss'){
+    html += tmSwiss(t, adm);
+  } else html += tmBracket(t, adm);
   return html;
 }
 
-function tmBracket(t, adm){
-  const total = t.rounds.length;
+function tmSwiss(t, adm){
+  const st = {};
+  t.players.forEach((p, i) => st[p.name] = {name: p.name, tier: p.tier, seed: i, w: 0, l: 0, opp: []});
+  for(const round of t.srounds || []) for(const m of round){
+    if(m.bye){ st[m.a].w++; continue; }
+    st[m.a].opp.push(m.b); st[m.b].opp.push(m.a);
+    if(m.w){ st[m[m.w]].w++; st[m[m.w === 'a' ? 'b' : 'a']].l++; }
+  }
+  const rows = Object.values(st); rows.forEach(r => r.buch = r.opp.reduce((s, o) => s + st[o].w, 0));
+  rows.sort((a, b) => b.w - a.w || b.buch - a.buch || a.seed - b.seed);
+  const cur = (t.srounds || []).length - 1;
+  const cols = (t.srounds || []).map((round, r) => `<div class="rd"><h5>Раунд ${r + 1} из ${t.swissN}</h5><div class="rd-b">${round.map((m, i) => {
+    if(m.bye) return `<div class="mw"><div class="m"><div class="s w">${tmHead(m.a)}<span class="n">${esc(m.a)}</span><span class="sc">+</span></div><div class="s tbd">${tmHead(STEVE)}<span class="n">Без игры</span></div></div></div>`;
+    const can = adm && r === cur && t.status !== 'done';
+    const sd = k => `<div class="s ${m.w ? (m.w === k ? 'w' : 'l') : ''}">${tmHead(m[k])}<span class="n">${esc(m[k])}</span>${tchip(tierFor(m[k]))}<span class="sc">${m[k === 'a' ? 'sa' : 'sb'] ?? ''}</span></div>`;
+    return `<div class="mw"><div class="m${can ? ' can' : ''}"${can ? ` data-match="s:${r}:${i}"` : ''}>${sd('a')}${sd('b')}</div></div>`;
+  }).join('')}</div></div>`).join('');
+  const table = `<table class="sw-t"><thead><tr><th>#</th><th>Игрок</th><th class="n">Победы</th><th class="n">Поражения</th><th class="n">Бухгольц</th></tr></thead><tbody>${rows.map((r, i) => `<tr class="${t.winner && i === 0 ? 'top' : ''}"><td>${i + 1}</td><td>${esc(r.name)}</td><td class="n">${r.w}</td><td class="n">${r.l}</td><td class="n">${r.buch}</td></tr>`).join('')}</tbody></table>`;
+  return `<div class="br-wrap"><div class="br flat">${cols}</div></div><div class="br-t">Таблица</div>${table}<div class="tm-hint">Бухгольц - сумма побед твоих соперников, решает при равных победах.</div>${t.winner ? `<div class="tm-win" style="margin-top:14px">${tmHead(t.winner)}Победитель <b>${esc(t.winner)}</b></div>` : ''}`;
+}
+
+function tmBracket(t, adm, roundsArg, st = 'w', nameOf, withChamp = true, flat = false){
+  const rounds = roundsArg || t.rounds;
+  const total = rounds.length;
+  nameOf = nameOf || (r => roundName(r, total));
   const side = (m, k, r) => {
     const name = m[k], sc = m[k === 'a' ? 'sa' : 'sb'];
     if(!name) return `<div class="s tbd">${tmHead(STEVE)}<span class="n">${r === 0 ? 'Пропуск' : 'Ожидается'}</span></div>`;
     const cls = m.w ? (m.w === k ? 'w' : 'l') : '';
     return `<div class="s ${cls}">${tmHead(name)}<span class="n">${esc(name)}</span>${tchip(tierFor(name))}<span class="sc">${sc == null ? '' : sc}</span></div>`;
   };
-  const cols = t.rounds.map((round, r) => `<div class="rd${r === total - 1 ? ' final' : ''}">
-      <h5>${roundName(r, total)}</h5>
+  const cols = rounds.map((round, r) => `<div class="rd${r === total - 1 && withChamp ? ' final' : ''}">
+      <h5>${nameOf(r)}</h5>
       <div class="rd-b">${round.map((m, i) => {
         const can = adm && m.a && m.b && !m.bye;
-        return `<div class="mw"><div class="m${can ? ' can' : ''}"${can ? ` data-match="${r}:${i}"` : ''}>${side(m, 'a', r)}${side(m, 'b', r)}</div></div>`;
+        return `<div class="mw"><div class="m${can ? ' can' : ''}"${can ? ` data-match="${st}:${r}:${i}"` : ''}>${side(m, 'a', st === 'w' ? r : 1)}${side(m, 'b', st === 'w' ? r : 1)}</div></div>`;
       }).join('')}</div>
     </div>`).join('');
   const champ = `<div class="rd champ"><h5>Победитель</h5><div class="rd-b"><div class="mw"><div class="m${t.winner ? '' : ' wait'}">
       ${t.winner ? `<img src="${bust(t.winner)}" data-skin="bust" data-name="${esc(t.winner)}" alt=""><small>Чемпион</small><b>${esc(t.winner)}</b>` : `<small>Чемпион</small><b>Ещё не определён</b>`}
     </div></div></div></div>`;
-  return `<div class="br-wrap"><div class="br">${cols}${champ}</div></div>`;
+  return `<div class="br-wrap"><div class="br${flat ? ' flat' : ''}">${cols}${withChamp ? champ : ''}</div></div>`;
 }
 
-function tmDialog(t, r, i){
-  const m = t.rounds[r][i];
+function tmDialog(t, r, i, st = 'w'){
+  const arr = st === 'l' ? t.lrounds : st === 'g' ? t.gf : st === 's' ? t.srounds : t.rounds;
+  const m = arr[r][i];
   tmDlg = {t, r, i, w: m.w || null};
   const ov = document.createElement('div');
   ov.className = 'tm-ov';
   ov.innerHTML = `<div class="tm-dlg" role="dialog">
-    <h4>${roundName(r, t.rounds.length)}</h4>
+    <h4>${st === 'g' ? 'Гранд-финал' : st === 'l' ? 'Нижняя сетка, раунд ' + (r + 1) : st === 's' ? 'Раунд ' + (r + 1) : roundName(r, t.rounds.length)}</h4>
     <p>Выбери, кто выиграл, и запиши счёт.</p>
     <div class="tm-pick">
       <button type="button" data-w="a" class="${m.w === 'a' ? 'on' : ''}"><img src="https://mc-heads.net/avatar/${encodeURIComponent(m.a)}/112" alt=""><span>${esc(m.a)}</span></button>
@@ -2245,7 +2287,7 @@ function tmDialog(t, r, i){
       const winner = m[tmDlg.w];
       document.removeEventListener('keydown', onKey);
       ov.remove();
-      tmApi('result', {id: t.id, r, m: i, w: tmDlg.w, sa: +sa, sb: +sb}, `${winner} проходит дальше (${sa}:${sb})`);
+      tmApi('result', {id: t.id, st, r, m: i, w: tmDlg.w, sa: +sa, sb: +sb}, `${winner} ${st === 's' ? 'выиграл' : 'проходит дальше'} (${sa}:${sb})`);
     }
   });
   setTimeout(() => ov.querySelector('#tmSa').focus(), 30);
@@ -2260,7 +2302,7 @@ function wireTournaments(id){
     const go = () => {
       const creator = document.getElementById('tmCreator').value.trim(), name = document.getElementById('tmName').value.trim();
       if(!creator){ tmMsg = {ok: false, text: 'Укажи, кто создаёт турнир'}; router(); return; }
-      tmApi('create', {creator, name, kind: document.getElementById('tmKind').value}).then(r => { if(r && r.list[0]){ tmMsg = null; location.hash = '#/tournaments/' + r.list[0].id; } });
+      tmApi('create', {creator, name, kind: document.getElementById('tmKind').value, format: document.getElementById('tmFormat').value}).then(r => { if(r && r.list[0]){ tmMsg = null; location.hash = '#/tournaments/' + r.list[0].id; } });
     };
     create.addEventListener('click', go);
     document.querySelectorAll('#tmCreator,#tmName').forEach(i => i.addEventListener('keydown', e => { if(e.key === 'Enter') go(); }));
@@ -2283,8 +2325,8 @@ function wireTournaments(id){
     tmApi('tiers', {id: t.id, tiers: [...cur]});
   }));
   app.querySelectorAll('[data-match]').forEach(el => el.addEventListener('click', () => {
-    const [r, i] = el.dataset.match.split(':').map(Number);
-    tmDialog(t, r, i);
+    const [st, r, i] = el.dataset.match.split(':');
+    tmDialog(t, +r, +i, st);
   }));
 }
 
@@ -2369,12 +2411,12 @@ function predictBody(u){
         <button type="button" class="btn2" style="width:auto;flex:1" data-bet="a" data-k="m:${o.id}">${esc(o.a)} x${o.k.a}</button><button type="button" class="btn2" style="width:auto;flex:1" data-bet="b" data-k="m:${o.id}">${esc(o.b)} x${o.k.b}</button></div>`}</div>`;
   }).join('');
   const rows = mrows + (pred.open || []).map(o => {
-    const my = pred.mine[`${o.t}:${o.r}:${o.m}`];
+    const my = pred.mine[`${o.t}:${o.st || 'w'}${o.r}:${o.m}`];
     return `<div class="shop-it" style="margin-bottom:10px"><div class="row2"><b>${esc(o.a)} - ${esc(o.b)}</b><span class="on">${esc(o.round)}</span></div><small style="color:var(--dim)">${esc(o.name)}</small>
       <small style="color:var(--dim)">${esc(o.a)} ${esc(o.ta || '')}: x${o.k.a} · ${esc(o.b)} ${esc(o.tb || '')}: x${o.k.b}</small>
       ${my ? `<p>Твой прогноз: <b>${esc(my.side === 'a' ? o.a : o.b)}</b>, ставка ${my.amount}, коэффициент x${my.k}, выигрыш ${Math.floor(my.amount * my.k)}</p>` : `<div style="display:flex;gap:8px;flex-wrap:wrap">
-        <input type="number" min="${pred.min}" max="${pred.max}" value="50" data-amt="${o.t}:${o.r}:${o.m}" style="width:90px;padding:10px;border-radius:8px;border:1px solid var(--edge);background:var(--slate-2);color:var(--ink)">
-        <button type="button" class="btn2" style="width:auto;flex:1" data-bet="a" data-k="${o.t}:${o.r}:${o.m}">${esc(o.a)} x${o.k.a}</button><button type="button" class="btn2" style="width:auto;flex:1" data-bet="b" data-k="${o.t}:${o.r}:${o.m}">${esc(o.b)} x${o.k.b}</button></div>`}</div>`;
+        <input type="number" min="${pred.min}" max="${pred.max}" value="50" data-amt="${o.t}:${o.st || 'w'}${o.r}:${o.m}" style="width:90px;padding:10px;border-radius:8px;border:1px solid var(--edge);background:var(--slate-2);color:var(--ink)">
+        <button type="button" class="btn2" style="width:auto;flex:1" data-bet="a" data-k="${o.t}:${o.st || 'w'}${o.r}:${o.m}">${esc(o.a)} x${o.k.a}</button><button type="button" class="btn2" style="width:auto;flex:1" data-bet="b" data-k="${o.t}:${o.st || 'w'}${o.r}:${o.m}">${esc(o.b)} x${o.k.b}</button></div>`}</div>`;
   }).join('');
   return `${predMsg ? `<div class="msg" style="margin:10px 0">${esc(predMsg)}</div>` : ''}
   <p style="color:var(--dim);margin-top:14px">Угадай, кто выиграет матч: мажор, еженедельный турнир и другие. Ставка от ${pred.min} до ${pred.max} монеток. Угадал - получаешь ставку, умноженную на коэффициент: за равных по тиру x1.8, за фаворита меньше, за слабого больше (до x3).</p>
@@ -2399,7 +2441,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-bet]');
   if(b){
     const [t, r, m] = b.dataset.k.split(':'), amt = document.querySelector(`[data-amt="${b.dataset.k}"]`).value;
-    const body = t === 'm' ? {match: r, side: b.dataset.bet, amount: +amt} : {t, r: +r, m: +m, side: b.dataset.bet, amount: +amt};
+    const body = t === 'm' ? {match: r, side: b.dataset.bet, amount: +amt} : {t, r, m: +m, side: b.dataset.bet, amount: +amt};
     try{ const res = await fetch(API + '/api/predict', {method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)}); const d = await res.json(); if(!res.ok) throw new Error(d.error); predMsg = 'Прогноз принят'; me = {...me, ...d.me}; renderAuth(); pred = null; }
     catch(err){ predMsg = err.message; }
     router();
