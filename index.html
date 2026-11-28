@@ -1590,6 +1590,49 @@ document.addEventListener('click', async e => {
   admRefresh();
 });
 
+let betList = null, betMsg = null;
+function betsHtml(){
+  if(!betList){ admApi('match').then(d => { betList = d.list; admRefresh(); }).catch(e => { betList = []; betMsg = {ok:false, text:e.message}; admRefresh(); }); }
+  const msg = betMsg ? `<div class="msg ${betMsg.ok ? 'ok' : 'err'}">${esc(betMsg.text)}</div>` : '';
+  const st = {open:'Приём ставок', closed:'Ставки закрыты', done:'Сыгран'};
+  const rows = (betList || []).map(m => `<div class="bind" style="margin-top:10px">
+    <p><b>${esc(m.title)}</b> · ${st[m.status]}${m.w ? ', победил <b>' + esc(m[m.w]) + '</b>' : ''}</p>
+    <p>${esc(m.a)} ${esc(m.ta || '')} <b>x${m.ka}</b> - ${esc(m.b)} ${esc(m.tb || '')} <b>x${m.kb}</b></p>
+    <div class="rowf">${m.status !== 'done' ? `<button type="button" data-mw="a" data-mid="${m.id}">Победил ${esc(m.a)}</button><button type="button" data-mw="b" data-mid="${m.id}">Победил ${esc(m.b)}</button>` : ''}
+      ${m.status === 'open' ? `<button type="button" data-mclose="${m.id}">Закрыть приём</button>` : ''}
+      <button type="button" data-mdel="${m.id}">${m.status === 'done' ? 'Убрать' : 'Отменить (вернуть ставки)'}</button></div></div>`).join('');
+  return `<h2 class="sh" style="margin-top:0">Матч для ставок</h2>
+  <div class="bind" style="margin-top:0">
+    <p>Для мажора и других матчей вне сайта. Коэффициент считается по тирам сам (LT3 - LT3 1.8 на 1.8, HT1 - LT3 1.1 на 3), можно поменять.</p>
+    <div class="rowf"><input id="mTitle" placeholder="Название, например Major 3" maxlength="60"></div>
+    <div class="rowf" style="margin-top:8px"><input id="mA" placeholder="Игрок 1"><input id="mB" placeholder="Игрок 2"></div>
+    <div class="rowf" style="margin-top:8px"><input id="mKa" type="number" step="0.01" placeholder="Кэф 1"><input id="mKb" type="number" step="0.01" placeholder="Кэф 2"><button type="button" id="mOdds">Посчитать кэф</button><button type="button" id="mGo">Создать</button></div>
+    ${msg}
+  </div>
+  ${rows || '<p style="color:var(--dim);margin-top:14px">Матчей пока нет.</p>'}`;
+}
+document.addEventListener('click', async e => {
+  const id = e.target.id;
+  try{
+    if(id === 'admBets'){ admSel = '__bets'; betList = null; betMsg = null; admRefresh(); return; }
+    if(id === 'mOdds'){
+      const a = document.getElementById('mA').value.trim(), b = document.getElementById('mB').value.trim();
+      const d = await admApi(`match/odds?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`);
+      document.getElementById('mKa').value = d.a; document.getElementById('mKb').value = d.b;
+      betMsg = {ok:true, text:`Тиры: ${a} ${d.ta || 'нет в тир-листе'}, ${b} ${d.tb || 'нет в тир-листе'}`};
+      const box = document.querySelector('#mGo').closest('.bind'); const old = box.querySelector('.msg'); if(old) old.remove(); box.insertAdjacentHTML('beforeend', `<div class="msg ok">${esc(betMsg.text)}</div>`); return;
+    }
+    if(id === 'mGo'){
+      const d = await admApi('match/create', {title: document.getElementById('mTitle').value, a: document.getElementById('mA').value, b: document.getElementById('mB').value, ka: document.getElementById('mKa').value, kb: document.getElementById('mKb').value});
+      betList = d.list; betMsg = {ok:true, text:'Матч создан, ставки принимаются на сайте во вкладке «Прогнозы»'}; admRefresh(); return;
+    }
+    const w = e.target.closest('[data-mw]'), cl = e.target.closest('[data-mclose]'), del = e.target.closest('[data-mdel]');
+    if(w){ const d = await admApi('match/result', {id: w.dataset.mid, w: w.dataset.mw}); betList = d.list; betMsg = {ok:true, text:'Результат записан, выигрыши выплачены'}; admRefresh(); }
+    if(cl){ const d = await admApi('match/close', {id: cl.dataset.mclose}); betList = d.list; betMsg = null; admRefresh(); }
+    if(del){ const d = await admApi('match/delete', {id: del.dataset.mdel}); betList = d.list; betMsg = null; admRefresh(); }
+  }catch(err){ betMsg = {ok:false, text:err.message}; admRefresh(); }
+});
+
 function adminPage(){
   const head = `<h1 class="ph">${IC.admin}Панель</h1>`;
   if(OFFLINE) return head + nores('Страница не найдена.');
@@ -1613,6 +1656,7 @@ function adminPage(){
       <input id="admQ" type="search" placeholder="Найти или добавить ник" value="${esc(admQ)}" autocomplete="off" spellcheck="false">
       <div id="admList" class="adm-list">${admListHtml()}</div>
       <button type="button" class="adm-out" id="admCoins">Монетки</button>
+      <button type="button" class="adm-out" id="admBets">Ставки</button>
       <a class="adm-out" href="#/tournaments" style="text-decoration:none">Турниры</a>
       <button type="button" class="adm-out" id="admBackup">Скачать копию базы</button>
       <button type="button" class="adm-out" id="admOut">Выйти из панели</button>
@@ -1636,6 +1680,7 @@ function admListHtml(){
 
 function admEditHtml(){
   if(admSel === '__coins') return coinsHtml();
+  if(admSel === '__bets') return betsHtml();
   if(!admSel) return `<div class="adm-hint">Выбери игрока слева — тут можно сменить ник, поставить тир или убрать из топа.</div>`;
   const p = players.find(x => x.name.toLowerCase() === admSel.toLowerCase());
   const name = p ? p.name : admSel;
@@ -2080,13 +2125,16 @@ function tournamentsPage(id){
       <div class="rowf">
         <input id="tmCreator" placeholder="Кто создаёт - ник или Discord ID" maxlength="40" autocomplete="off">
         <input id="tmName" placeholder="Название (необязательно)" maxlength="60" autocomplete="off">
+        <select id="tmKind" style="padding:10px;border-radius:8px;border:1px solid var(--edge);background:var(--slate-2);color:var(--ink);font:inherit">
+          <option value="">Обычный</option><option value="weekly">Еженедельный (призы монетками)</option><option value="major">Мажор</option>
+        </select>
         <button type="button" class="tbtn" id="tmCreate">Создать</button>
       </div>${msg}
     </div>` : '';
   const cards = tms.map(t => {
     const n = t.players.length;
     return `<a href="#/tournaments/${t.id}" class="tm-card">
-      <span class="tm-st ${t.status}">${TM_ST[t.status]}</span>
+      <span class="tm-st ${t.status}">${TM_ST[t.status]}</span>${t.kind ? ` <span class="tm-st" style="background:${t.kind === 'major' ? '#ecc45c' : '#5fd8e0'};color:#0b1712">${t.kind === 'major' ? 'Мажор' : 'Еженедельный'}</span>` : ''}
       <h3>${esc(t.name)}</h3>
       <div class="who">Создал ${esc(t.creator)} · ${tmDate(t.createdAt)}</div>
       <div class="tm-heads">${t.players.slice(0, 8).map(p => `<img src="https://mc-heads.net/avatar/${encodeURIComponent(p.name)}/52" alt="" loading="lazy">`).join('')}<span>${n} ${plural(n, 'участник', 'участника', 'участников')}</span></div>
@@ -2212,7 +2260,7 @@ function wireTournaments(id){
     const go = () => {
       const creator = document.getElementById('tmCreator').value.trim(), name = document.getElementById('tmName').value.trim();
       if(!creator){ tmMsg = {ok: false, text: 'Укажи, кто создаёт турнир'}; router(); return; }
-      tmApi('create', {creator, name}).then(r => { if(r && r.list[0]){ tmMsg = null; location.hash = '#/tournaments/' + r.list[0].id; } });
+      tmApi('create', {creator, name, kind: document.getElementById('tmKind').value}).then(r => { if(r && r.list[0]){ tmMsg = null; location.hash = '#/tournaments/' + r.list[0].id; } });
     };
     create.addEventListener('click', go);
     document.querySelectorAll('#tmCreator,#tmName').forEach(i => i.addEventListener('keydown', e => { if(e.key === 'Enter') go(); }));
@@ -2312,15 +2360,24 @@ function caseBody(u){
 let pred = null, predMsg = '';
 function predictBody(u){
   if(!pred){ fetch(API + '/api/predict', {credentials:'include'}).then(r => r.json()).then(d => { pred = d; if(location.hash.startsWith('#/shop/predict')) router(); }).catch(() => {}); return '<div class="nores">Загрузка…</div>'; }
-  const rows = (pred.open || []).map(o => {
+  const mrows = (pred.matches || []).map(o => {
+    const my = pred.mine['m:' + o.id];
+    return `<div class="shop-it" style="margin-bottom:10px"><div class="row2"><b>${esc(o.a)} - ${esc(o.b)}</b><span class="on">${esc(o.title)}</span></div>
+      <small style="color:var(--dim)">${esc(o.a)} ${esc(o.ta || '')}: x${o.k.a} · ${esc(o.b)} ${esc(o.tb || '')}: x${o.k.b}</small>
+      ${my ? `<p>Твой прогноз: <b>${esc(my.side === 'a' ? o.a : o.b)}</b>, ставка ${my.amount}, коэффициент x${my.k}, выигрыш ${Math.floor(my.amount * my.k)}</p>` : `<div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input type="number" min="${pred.min}" max="${pred.max}" value="50" data-amt="m:${o.id}" style="width:90px;padding:10px;border-radius:8px;border:1px solid var(--edge);background:var(--slate-2);color:var(--ink)">
+        <button type="button" class="btn2" style="width:auto;flex:1" data-bet="a" data-k="m:${o.id}">${esc(o.a)} x${o.k.a}</button><button type="button" class="btn2" style="width:auto;flex:1" data-bet="b" data-k="m:${o.id}">${esc(o.b)} x${o.k.b}</button></div>`}</div>`;
+  }).join('');
+  const rows = mrows + (pred.open || []).map(o => {
     const my = pred.mine[`${o.t}:${o.r}:${o.m}`];
     return `<div class="shop-it" style="margin-bottom:10px"><div class="row2"><b>${esc(o.a)} - ${esc(o.b)}</b><span class="on">${esc(o.round)}</span></div><small style="color:var(--dim)">${esc(o.name)}</small>
-      ${my ? `<p>Твой прогноз: <b>${esc(my.side === 'a' ? o.a : o.b)}</b>, ставка ${my.amount}</p>` : `<div style="display:flex;gap:8px;flex-wrap:wrap">
+      <small style="color:var(--dim)">${esc(o.a)} ${esc(o.ta || '')}: x${o.k.a} · ${esc(o.b)} ${esc(o.tb || '')}: x${o.k.b}</small>
+      ${my ? `<p>Твой прогноз: <b>${esc(my.side === 'a' ? o.a : o.b)}</b>, ставка ${my.amount}, коэффициент x${my.k}, выигрыш ${Math.floor(my.amount * my.k)}</p>` : `<div style="display:flex;gap:8px;flex-wrap:wrap">
         <input type="number" min="${pred.min}" max="${pred.max}" value="50" data-amt="${o.t}:${o.r}:${o.m}" style="width:90px;padding:10px;border-radius:8px;border:1px solid var(--edge);background:var(--slate-2);color:var(--ink)">
-        <button type="button" class="btn2" data-bet="a" data-k="${o.t}:${o.r}:${o.m}">${esc(o.a)}</button><button type="button" class="btn2" data-bet="b" data-k="${o.t}:${o.r}:${o.m}">${esc(o.b)}</button></div>`}</div>`;
+        <button type="button" class="btn2" style="width:auto;flex:1" data-bet="a" data-k="${o.t}:${o.r}:${o.m}">${esc(o.a)} x${o.k.a}</button><button type="button" class="btn2" style="width:auto;flex:1" data-bet="b" data-k="${o.t}:${o.r}:${o.m}">${esc(o.b)} x${o.k.b}</button></div>`}</div>`;
   }).join('');
   return `${predMsg ? `<div class="msg" style="margin:10px 0">${esc(predMsg)}</div>` : ''}
-  <p style="color:var(--dim);margin-top:14px">Угадай, кто выиграет матч в идущем турнире. Ставка от ${pred.min} до ${pred.max} монеток, угадал - получаешь вдвое больше.</p>
+  <p style="color:var(--dim);margin-top:14px">Угадай, кто выиграет матч: мажор, еженедельный турнир и другие. Ставка от ${pred.min} до ${pred.max} монеток. Угадал - получаешь ставку, умноженную на коэффициент: за равных по тиру x1.8, за фаворита меньше, за слабого больше (до x3).</p>
   <div style="max-width:620px;margin-top:12px">${rows || nores('Сейчас нет матчей для прогноза. Они появятся, когда начнётся турнир.')}</div>`;
 }
 let season = null;
@@ -2342,7 +2399,8 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-bet]');
   if(b){
     const [t, r, m] = b.dataset.k.split(':'), amt = document.querySelector(`[data-amt="${b.dataset.k}"]`).value;
-    try{ const res = await fetch(API + '/api/predict', {method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body: JSON.stringify({t, r: +r, m: +m, side: b.dataset.bet, amount: +amt})}); const d = await res.json(); if(!res.ok) throw new Error(d.error); predMsg = 'Прогноз принят'; me = {...me, ...d.me}; renderAuth(); pred = null; }
+    const body = t === 'm' ? {match: r, side: b.dataset.bet, amount: +amt} : {t, r: +r, m: +m, side: b.dataset.bet, amount: +amt};
+    try{ const res = await fetch(API + '/api/predict', {method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)}); const d = await res.json(); if(!res.ok) throw new Error(d.error); predMsg = 'Прогноз принят'; me = {...me, ...d.me}; renderAuth(); pred = null; }
     catch(err){ predMsg = err.message; }
     router();
   }
@@ -2351,7 +2409,7 @@ document.addEventListener('click', async e => {
 function balanceBody(u){
   if(!u) return `<div class="lgn"><p>Войди, чтобы копить монетки.</p><a class="btn1" href="#/login">${IC.ds} Войти через Discord</a></div>`;
   const rows = (u.log || []).map(l => `<div><span>${esc(l.r)}</span><span class="${l.a > 0 ? 'pl' : 'mi'}">${l.a > 0 ? '+' : ''}${l.a}</span></div>`).join('') || '<div><span>Пока пусто</span></div>';
-  const earn = [['Тест', '+5, тир вырос +10'], ['Тестеру за тест', '+5'], ['Еженедельный турнир', '150 / 90 / 50, участие 10'], ['Вход на сайт', '+5, 7-й день +10'], ['Угадай тир', '+5'], ['Угадай игрока', '+10'], ['Прогноз угадан', 'ставка x2']]
+  const earn = [['Тест', '+5, тир вырос +10'], ['Тестеру за тест', '+5'], ['Еженедельный турнир', '150 / 90 / 50, участие 10'], ['Вход на сайт', '+5, 7-й день +10'], ['Угадай тир', '+5'], ['Угадай игрока', '+10'], ['Прогноз угадан', 'ставка x коэффициент']]
     .map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');
   return `<div class="wallet"><div class="c3d"><div class="spin">${[0,1,2,3,4,5].map(i => `<img class="${i && i < 5 ? 'e' : ''}" src="${COIN}" alt="" style="transform:translateZ(${(i - 2.5) * 1.6}px)${i === 5 ? ' rotateY(180deg)' : ''}">`).join('')}</div></div>
     <div><small>Баланс</small><div class="big">${u.coins}</div></div></div>
