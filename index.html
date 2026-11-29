@@ -2139,6 +2139,7 @@ function tournamentsPage(id){
         <select id="tmFormat" style="padding:10px;border-radius:8px;border:1px solid var(--edge);background:var(--slate-2);color:var(--ink);font:inherit">
           <option value="single">На выбывание</option><option value="double">Двойное выбывание</option><option value="swiss">Швейцарская система</option>
         </select>
+        <label style="display:flex;align-items:center;gap:7px;color:var(--dim);cursor:pointer;white-space:nowrap;flex:0 0 auto"><input type="checkbox" id="tmOpen" style="width:16px;height:16px;flex:0 0 auto;padding:0;margin:0"> Открытая регистрация</label>
         <button type="button" class="tbtn" id="tmCreate">Создать</button>
       </div>${msg}
     </div>` : '';
@@ -2166,7 +2167,7 @@ function tmView(t){
       <div class="tm-sub">Создал ${esc(t.creator)} · ${tmDate(t.createdAt)} · ${n} ${plural(n, 'участник', 'участника', 'участников')}</div>
       <div class="tm-sub">Участвуют: ${tmTiersText(t)} · ${TM_FMT[t.format || 'single']}</div>
     </div>
-    ${adm ? `<div class="tm-tools">${t.status === 'reg' ? `<button type="button" class="tbtn" data-tm="start" ${n < 2 ? 'disabled' : ''}>Начать турнир</button>` : ''}<button type="button" class="tbtn danger" data-tm="delete">Удалить</button></div>` : ''}
+    ${adm ? `<div class="tm-tools">${t.status === 'reg' ? `<button type="button" class="tbtn" data-tm="start" ${n < 2 ? 'disabled' : ''}>Начать турнир</button><button type="button" class="tbtn ghost" data-tm="openreg">${t.openReg !== false ? 'Закрыть регистрацию' : 'Открыть регистрацию'}</button>` : ''}<button type="button" class="tbtn danger" data-tm="delete">Удалить</button></div>` : ''}
   </div>`;
 
   if(t.status === 'reg'){
@@ -2184,6 +2185,7 @@ function tmView(t){
         <h4 style="margin-top:16px">Кто может участвовать</h4>
         <div class="tm-tiers">${TM_TIERS.map(x => `<button type="button" class="tchip g${tierNum(x)}${!t.tiers || !t.tiers.length || t.tiers.includes(x) ? ' on' : ''}" data-tier="${x}">${x}</button>`).join('')}</div>
         <div class="tm-hint">Нажми на тир, чтобы убрать или вернуть его. В Discord команда /tournament публикует запись с кнопкой «Участвую».</div>
+        <div class="tm-hint">${t.openReg !== false ? 'Регистрация открыта: игроки сами записываются кнопкой «Участвую» в Discord.' : 'Регистрация закрыта: участников добавляешь только ты.'}</div>
         <div class="tm-hint">Добавить можно только игроков из тир-листа. Сетку по тирам бот соберёт сам, когда нажмёшь «Начать турнир».</div>
       </div>`;
     } else if(msg) html += msg;
@@ -2257,6 +2259,7 @@ function tmDialog(t, r, i, st = 'w'){
   const arr = st === 'l' ? t.lrounds : st === 'g' ? t.gf : st === 's' ? t.srounds : st === 't' ? t.third : t.rounds;
   const m = arr[r][i];
   tmDlg = {t, r, i, w: m.w || null};
+  const locked = !!(t.betLock && t.betLock[`${st}${r}:${i}`]);
   const ov = document.createElement('div');
   ov.className = 'tm-ov';
   ov.innerHTML = `<div class="tm-dlg" role="dialog">
@@ -2268,7 +2271,8 @@ function tmDialog(t, r, i, st = 'w'){
     </div>
     <div class="tm-sc"><input id="tmSa" type="number" min="0" max="99" inputmode="numeric" value="${m.sa ?? ''}" placeholder="0"><i>:</i><input id="tmSb" type="number" min="0" max="99" inputmode="numeric" value="${m.sb ?? ''}" placeholder="0"></div>
     <div class="tm-msg err" id="tmDlgMsg"></div>
-    <div class="acts"><button type="button" class="tbtn ghost" data-x>Отмена</button><button type="button" class="tbtn" data-ok>Сохранить</button></div>
+    ${!m.w ? `<div class="tm-hint" style="margin-top:10px">Прогнозы на матч: <b>${locked ? 'закрыты' : 'открыты'}</b></div>` : ''}
+    <div class="acts">${!m.w ? `<button type="button" class="tbtn ghost" data-lock>${locked ? 'Открыть прогнозы' : 'Закрыть прогнозы'}</button>` : ''}<button type="button" class="tbtn ghost" data-x>Отмена</button><button type="button" class="tbtn" data-ok>Сохранить</button></div>
   </div>`;
   document.body.appendChild(ov);
   const close = () => { ov.remove(); tmDlg = null; document.removeEventListener('keydown', onKey); };
@@ -2276,6 +2280,7 @@ function tmDialog(t, r, i, st = 'w'){
   document.addEventListener('keydown', onKey);
   ov.addEventListener('click', e => {
     if(e.target === ov || e.target.closest('[data-x]')) return close();
+    if(e.target.closest('[data-lock]')){ close(); tmApi('betlock', {id: t.id, st, r, m: i, lock: !locked}, locked ? 'Прогнозы открыты' : 'Прогнозы на матч закрыты'); return; }
     const pick = e.target.closest('[data-w]');
     if(pick){
       tmDlg.w = pick.dataset.w;
@@ -2305,7 +2310,7 @@ function wireTournaments(id){
     const go = () => {
       const creator = document.getElementById('tmCreator').value.trim(), name = document.getElementById('tmName').value.trim();
       if(!creator){ tmMsg = {ok: false, text: 'Укажи, кто создаёт турнир'}; router(); return; }
-      tmApi('create', {creator, name, kind: document.getElementById('tmKind').value, format: document.getElementById('tmFormat').value}).then(r => { if(r && r.list[0]){ tmMsg = null; location.hash = '#/tournaments/' + r.list[0].id; } });
+      tmApi('create', {creator, name, kind: document.getElementById('tmKind').value, format: document.getElementById('tmFormat').value, openReg: document.getElementById('tmOpen').checked}).then(r => { if(r && r.list[0]){ tmMsg = null; location.hash = '#/tournaments/' + r.list[0].id; } });
     };
     create.addEventListener('click', go);
     document.querySelectorAll('#tmCreator,#tmName').forEach(i => i.addEventListener('keydown', e => { if(e.key === 'Enter') go(); }));
@@ -2318,6 +2323,7 @@ function wireTournaments(id){
     const a = b.dataset.tm;
     if(a === 'add') add();
     if(a === 'remove') tmApi('player', {id: t.id, nickname: b.dataset.nick, remove: true}, `${b.dataset.nick} убран`);
+    if(a === 'openreg'){ const op = t.openReg === false; tmApi('openreg', {id: t.id, open: op}, op ? 'Регистрация открыта' : 'Регистрация закрыта'); }
     if(a === 'start' && confirm(`Начать «${t.name}»? После старта участников менять нельзя.`)) tmApi('start', {id: t.id}, 'Турнир начат, сетка готова');
     if(a === 'delete' && confirm(`Удалить турнир «${t.name}»? Это нельзя отменить.`)) tmApi('delete', {id: t.id}).then(r => { if(r) location.hash = '#/tournaments'; });
   }));
