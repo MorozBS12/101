@@ -2437,7 +2437,7 @@ function seasonBody(u){
   const mon = new Date(season.month + '-15').toLocaleDateString('ru-RU', {month:'long'}) + ' ' + season.month.slice(0, 4);
   const rows = season.top.map((t, i) => `<div><span>${i + 1}. ${esc(t.name)}</span><span class="coins">${coinImg()}${t.earned}</span></div>`).join('') || '<div><span>Пока никто ничего не заработал</span></div>';
   return `<div class="wallet"><div><small>Сезон</small><div class="big" style="text-transform:capitalize">${esc(mon)}</div></div><div><small>Ты заработал</small><div class="big">${u.season || 0}</div></div></div>
-  <p style="color:var(--dim);margin-top:14px">Кто заработает больше всех монеток за месяц, тот в топе. В конце месяца топ-3 получают <b style="color:#ff5d73">Сезонную рамку</b> навсегда, её нельзя купить.</p>
+  <p style="color:var(--dim);margin-top:14px">Кто заработает больше всех монеток за месяц, тот в топе. Это не баланс: покупки в магазине топ не уменьшают, а ставки и кейсы считаются чистым итогом - проиграл ставку, минус; выиграл, плюс только сверх ставки. Выдача из панели не считается. В конце месяца топ-3 получают <b style="color:#ff5d73">Сезонную рамку</b> навсегда, её нельзя купить.</p>
   <h2 class="sh">Топ месяца</h2><div class="log">${rows}</div>`;
 }
 document.addEventListener('click', async e => {
