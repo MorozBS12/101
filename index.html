@@ -621,6 +621,17 @@ img[data-skin]:not([data-ok]){animation:pulse 1.1s ease-in-out infinite;border-r
 .tm-st.reg{color:var(--dia)}
 .tm-st.live{color:var(--up)}
 .tm-st.done{color:rgb(var(--t1-rgb))}
+.fm-m{margin-top:26px;padding:20px;border:2px solid var(--edge);border-radius:12px}
+.fm-m h2{font-family:'Pixelify Sans',system-ui,sans-serif;font-size:24px;font-weight:600;margin:0 0 14px}
+.fm-top{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.fm-rest{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:10px}
+.fm-p{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--slate);color:inherit;text-decoration:none;min-width:0}
+.fm-p:hover{background:var(--slate-2)}
+.fm-p img{width:32px;height:32px;image-rendering:pixelated;flex:0 0 auto}
+.fm-p b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-pl{font-family:'Pixelify Sans',system-ui,sans-serif;font-size:20px;font-weight:600;width:22px;text-align:center;color:var(--dim)}
+.fm-p.gold .fm-pl{color:#ecc45c}.fm-p.iron .fm-pl{color:#c9ced6}.fm-p.copper .fm-pl{color:#c98a52}
+.fm-p.gold{box-shadow:inset 0 0 0 2px rgba(236,196,92,.55)}
 .tm-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:20px}
 .tm-card{display:block;padding:18px;background:var(--slate);border-radius:12px;color:inherit;text-decoration:none;transition:background .15s;box-shadow:inset 0 0 0 1px transparent}
 .tm-card:hover{background:var(--slate-2)}
@@ -1015,6 +1026,40 @@ function regionBar(){
   return `<div class="regs">${btn('ALL', 'Все')}${list.map(r => btn(r, r)).join('')}</div>`;
 }
 
+// ---------- Зал славы ----------
+let fame = null;
+async function loadFame(){
+  if(OFFLINE){ fame = {majors: [], cups: [], off: true}; router(); return; }
+  try{ const r = await fetch(API + '/api/site/fame'); fame = r.ok ? await r.json() : {majors: [], cups: [], err: true}; }
+  catch(e){ fame = {majors: [], cups: [], err: true}; }
+  if(location.hash.startsWith('#/fame')) router();
+}
+function famePage(){
+  const head = `<h1 class="ph">${IC.fame}Зал славы</h1>`;
+  if(!fame) return head + '<div class="nores">Загрузка…</div>';
+  if(fame.off) return head + nores('Зал славы доступен на основном сайте.');
+  if(fame.err) return head + nores('Не удалось загрузить. Обнови страницу.');
+  if(!fame.majors.length && !fame.cups.length) return head + nores('Здесь появятся призёры мажоров.');
+  const MED = {1:'gold', 2:'iron', 3:'copper'};
+  const who = (nick, place, tier) => `<a href="#/player/${encodeURIComponent(nick)}" class="fm-p ${MED[place] || ''}">
+      <span class="fm-pl">${place}</span>${skinImg(nick)}<b${nmS(nick)}>${esc(nick)}</b>${tier ? badge(tier) : ''}</a>`;
+  const majors = fame.majors.map(m => {
+    const top = m.top.slice(0, 3), rest = m.top.slice(3, 8);
+    return `<section class="fm-m"><h2>Major ${esc(m.major)}</h2>
+      <div class="fm-top">${top.map(r => who(r.nick, r.place, r.tier)).join('')}</div>
+      ${rest.length ? `<div class="fm-rest">${rest.map(r => who(r.nick, r.place, r.tier)).join('')}</div>` : ''}
+      ${m.top.length > 8 ? `<div class="tm-hint">Всего участников с местом: ${m.top.length}</div>` : ''}</section>`;
+  }).join('');
+  const cups = fame.cups.length ? `<h2 class="sh">Турниры-мажоры на сайте</h2>` + fame.cups.map(c => `<section class="fm-m"><h2>${esc(c.name)}</h2>
+      <div class="fm-top">${c.places.map(r => who(r.nick, r.place)).join('')}</div></section>`).join('') : '';
+  return head + majors + cups;
+}
+
+function retBar(){
+  const btn = (v, label) => `<button type="button" data-ret="${v}" class="${showRet === v ? 'on' : ''}">${label}</button>`;
+  return `<div class="regs">${btn(false, 'Без R-тиров')}${btn(true, 'С R-тирами')}</div>`;
+}
+
 function renderMenu(on){
   const li = (href, label, ico, cls) =>
     `<a href="${href}" class="item ${cls || ''} ${on === href ? 'on' : ''}"${cls === 'ds' ? ' target="_blank" rel="noopener"' : ''}>${ico}${label}</a>`;
@@ -1025,6 +1070,7 @@ function renderMenu(on){
     KITS.map(k => li('#/' + k.route, k.name, kitIco(k))).join('') +
     `<div class="grp">Ещё</div>` +
     li('#/tournaments', 'Турниры', IC.cup) +
+    li('#/fame', 'Зал славы', IC.fame) +
     (me ? li('#/shop', 'Магазин', IC.shop) : '') +
     li('#/rules', 'Правила', IC.rules) +
     li('#/results', 'Results', IC.results) +
@@ -1086,7 +1132,7 @@ function leaderboard(){
   const all = ranked();
   const found = all.map((p, i) => ({p, rank: i + 1})).filter(x => nameMatch(x.p, s));
 
-  const head = `<h1 class="ph">Overall</h1>` + regionBar();
+  const head = `<h1 class="ph">Overall</h1>` + regionBar() + retBar();
   if(!all.length) return head + nores(region === 'ALL'
     ? 'В тир-листе пока никого нет. Игроки появятся после первых тестов.'
     : 'В этом регионе пока никого нет.');
@@ -1108,7 +1154,7 @@ function leaderboard(){
 
 function tierList(kit){
   const s = query();
-  const pool = visible().filter(p => p.kits[kit.key]).map(p => Object.assign({}, p, {tier: p.kits[kit.key].tier}));
+  const pool = visible().filter(p => p.kits[kit.key] && (showRet || !/^R/.test(p.kits[kit.key].tier))).map(p => Object.assign({}, p, {tier: p.kits[kit.key].tier}));
 
   const cols = [1, 2, 3, 4, 5].map(n => {
     // в колонке сначала HT, потом R-HT, затем LT и R-LT
@@ -1130,7 +1176,7 @@ function tierList(kit){
   }).join('');
 
   return `<h1 class="ph">${kitIco(kit)}${kit.name}</h1>`
-    + regionBar()
+    + regionBar() + retBar()
     + `<div class="cols">${cols}</div>`;
 }
 
@@ -1290,11 +1336,15 @@ let region  = 'ALL';
 const query = () => q.value.trim();
 const nameMatch = (p, s) => !s || p.name.toLowerCase().includes(s.toLowerCase());
 const inRegion  = p => region === 'ALL' || p.region === region;
-const visible   = () => players.filter(p => inRegion(p) && nameMatch(p, query()));
+// R-тиры (бывшие игроки): по умолчанию скрыты, переключатель над рейтингом
+let showRet = false;
+try{ showRet = localStorage.getItem('showRet') === '1'; }catch(e){}
+const retOk = p => showRet || !p.retired;
+const visible   = () => players.filter(p => inRegion(p) && retOk(p) && nameMatch(p, query()));
 // сортировка Overall: очки, потом лучший тир, потом ник
 const sortByPts = list => list.sort((a, b) =>
   pts(b) - pts(a) || idx(best(a)) - idx(best(b)) || a.name.localeCompare(b.name));
-const ranked    = () => sortByPts(players.filter(inRegion));
+const ranked    = () => sortByPts(players.filter(p => inRegion(p) && retOk(p)));
 
 const CART_ICO = 'data:image/png;base64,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';
 const kitIco = k => k.key === 'diacart' ? `<img src="${CART_ICO}" alt="">` : IC.kit;
@@ -1303,6 +1353,7 @@ const IC = {
   team: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/></svg>',
   admin: '<svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6Z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>',
   kit: '<svg viewBox="0 0 24 24"><path d="M12 3 20 12 12 21 4 12Z"/></svg>',
+  fame: '<svg viewBox="0 0 24 24"><path d="M8 3l2 6M16 3l-2 6"/><circle cx="12" cy="15" r="5"/><path d="M12 13v4"/></svg>',
   cup: '<svg viewBox="0 0 24 24"><path d="M3 5h4v4H3zM3 15h4v4H3z"/><path d="M7 7h3v10H7M10 12h4"/><path d="M14 10h7v4h-7z"/></svg>',
   rules: '<svg viewBox="0 0 24 24"><path d="M6 3.5h9l3 3V20.5H6Z"/><path d="M9 9.5h6M9 13h6M9 16.5h4"/></svg>',
   shop: '<svg viewBox="0 0 24 24"><path d="M4 8h16l-1.5 11h-13Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
@@ -1374,6 +1425,8 @@ sug.addEventListener('mousedown', e => { const a = e.target.closest('a'); if(a){
 
 
 app.addEventListener('click', e => {
+  const rb = e.target.closest('[data-ret]');
+  if(rb){ showRet = rb.dataset.ret === 'true'; try{ localStorage.setItem('showRet', showRet ? '1' : '0'); }catch(err){} router(); return; }
   const b = e.target.closest('[data-reg]');
   if(!b) return;
   region = b.dataset.reg;
@@ -2542,7 +2595,7 @@ async function loadCosm(){
 function router(){
   const parts = (location.hash || '#/').split('/');
   const seg = parts[1] || '', arg = parts[2] || '';
-  const menuFor = {rules:'#/rules', tournaments:'#/tournaments', results:'#/results', me:'#/me', player:'', team:'#/team', admin:'#/admin', shop:'#/shop', games:'#/games', login:'#/me'};
+  const menuFor = {fame:'#/fame', rules:'#/rules', tournaments:'#/tournaments', results:'#/results', me:'#/me', player:'', team:'#/team', admin:'#/admin', shop:'#/shop', games:'#/games', login:'#/me'};
   KITS.forEach(k => { menuFor[k.route] = '#/' + k.route; });
   const kit = KITS.find(k => k.route === seg);
   const on = seg in menuFor ? menuFor[seg] : '#/';
@@ -2550,6 +2603,7 @@ function router(){
   let html = '';
   if(seg === 'rules')                html = rulesPage(arg);
   else if(seg === 'tournaments')     html = tournamentsPage(decodeURIComponent(arg));
+  else if(seg === 'fame')            html = famePage();
   else if(seg === 'login')           html = loginPage();
   else if(seg === 'shop')            html = me ? shopPage(arg) : loginPage();
   else if(!ready)                     html = '<div class="nores">Загрузка тир-листа…</div>';
@@ -2571,6 +2625,7 @@ function router(){
   wireMePage();
   startProfileFx();
   if(seg === 'team') loadTeam();
+  if(seg === 'fame' && !fame) loadFame();
   if(seg === 'admin') wireAdmin();
   if(seg === 'tournaments') wireTournaments(decodeURIComponent(arg));
   if(seg === 'shop') wireShop();
