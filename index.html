@@ -948,7 +948,7 @@ const nmS = n => { const c = cosm[String(n).toLowerCase()]; return c && c.g ? ` 
 const CROWN = `<svg class="crown" viewBox="0 0 16 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="#8a5a0b" d="M0 3h2v1h1v1h1V3h1V1h1V0h1v1h1v1h1v2h1V3h1v2h1V4h1V3h2v8H0z"/><path fill="#f2c94c" d="M1 4h1v1h1v1h2V4h1V2h1V1h1v1h1v2h1v2h2V5h1V4h1v6H1z"/><path fill="#fff3b0" d="M7 2h1v1H7zM2 5h1v1H2zM13 5h1v1h-1zM1 9h14v1H1z"/><path fill="#5fd8e0" d="M7 6h2v2H7z"/><path fill="#ff5d73" d="M3 7h2v1H3zM11 7h2v1h-2z"/></svg>`;
 const COIN = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABHNCSVQICAgIfAhkiAAAAAFzUkdCAK7OHOkAAAEUSURBVDiNY2TAAqLMOP5jE1926gcjuhgLNo3xvkLY9DMwMLz7j24QC7JmmEa3gmkMDAwMDJ+vzUEz4BzcIJghLMiacWuEAAUlEQaICxGGMKErwqUZF2BGth1d8/bV5xjuXHvOoKotycDAwMDAK8TP8OXdR4YHD74xWOhxMvz7+rsBwwXImsPyEuBsXABuALLtMM2rJi1AEcNrADpA1owPoBjw/M4jBgYGBgbPUCMMhZ6hRnB5olyAbAiy5gvn36CoY4EkiHf/GRjOweMZmyHoYOHmdwzLTv1gREnKD+4hTJdUkcPwGgwI8CPY8DSNnJQ/fISIGRgiXARzugA/wnYUAxiIyEwLN79jYEDLTBjZk4HE7AwA2md/KbfCWF4AAAAASUVORK5CYII=';
 const coinImg = (cls = 'cn') => `<img class="${cls}" src="${COIN}" alt="">`;
-const topName = () => { const r = sortByPts(players.slice()); return r.length ? r[0].name : ''; };
+const topName = () => { const r = sortByPts(players.filter(p => !p.retired)); return r.length ? r[0].name : ''; };
 const frameStyle = n => { const c = cosm[String(n).toLowerCase()]; return c && c.f ? ` style="outline:3px solid ${c.f};outline-offset:2px;border-radius:6px"` : ''; };
 const pts = p => KITS.reduce((sum, k) => sum + (p.kits[k.key] ? TIER_PTS[p.kits[k.key].tier] || 0 : 0), 0);
 // лучший тир игрока среди всех режимов — для цвета профиля
@@ -1017,7 +1017,7 @@ function regionBar(){
 
 function retBar(){
   const btn = (v, label) => `<button type="button" data-ret="${v}" class="${showRet === v ? 'on' : ''}">${label}</button>`;
-  return `<div class="regs">${btn(false, 'Без R-тиров')}${btn(true, 'С R-тирами')}</div>`;
+  return `<div class="regs">${btn(false, 'Общий топ')}${btn(true, 'Зал славы')}</div>`;
 }
 
 function renderMenu(on){
@@ -1091,8 +1091,8 @@ function leaderboard(){
   const all = ranked();
   const found = all.map((p, i) => ({p, rank: i + 1})).filter(x => nameMatch(x.p, s));
 
-  const head = `<h1 class="ph">Overall</h1>` + regionBar() + retBar();
-  if(!all.length) return head + nores(region === 'ALL'
+  const head = `<h1 class="ph">${showRet ? 'Зал славы' : 'Overall'}</h1>` + regionBar() + retBar();
+  if(!all.length) return head + nores(showRet ? 'В зале славы пока никого нет. Сюда попадают бывшие игроки с R-тирами.' : region === 'ALL'
     ? 'В тир-листе пока никого нет. Игроки появятся после первых тестов.'
     : 'В этом регионе пока никого нет.');
   if(s && !found.length) return head + nores(`Никого не нашлось по запросу «${esc(s)}».`);
@@ -1113,7 +1113,7 @@ function leaderboard(){
 
 function tierList(kit){
   const s = query();
-  const pool = visible().filter(p => p.kits[kit.key] && (showRet || !/^R/.test(p.kits[kit.key].tier))).map(p => Object.assign({}, p, {tier: p.kits[kit.key].tier}));
+  const pool = visible().filter(p => p.kits[kit.key] && (showRet === /^R/.test(p.kits[kit.key].tier))).map(p => Object.assign({}, p, {tier: p.kits[kit.key].tier}));
 
   const cols = [1, 2, 3, 4, 5].map(n => {
     // в колонке сначала HT, потом R-HT, затем LT и R-LT
@@ -1295,10 +1295,9 @@ let region  = 'ALL';
 const query = () => q.value.trim();
 const nameMatch = (p, s) => !s || p.name.toLowerCase().includes(s.toLowerCase());
 const inRegion  = p => region === 'ALL' || p.region === region;
-// R-тиры (бывшие игроки): по умолчанию скрыты, переключатель над рейтингом
+// Над рейтингом две вкладки: «Общий топ» - действующие игроки, «Зал славы» - бывшие (R-тиры)
 let showRet = false;
-try{ showRet = localStorage.getItem('showRet') === '1'; }catch(e){}
-const retOk = p => showRet || !p.retired;
+const retOk = p => showRet ? !!p.retired : !p.retired;
 const visible   = () => players.filter(p => inRegion(p) && retOk(p) && nameMatch(p, query()));
 // сортировка Overall: очки, потом лучший тир, потом ник
 const sortByPts = list => list.sort((a, b) =>
@@ -1384,7 +1383,7 @@ sug.addEventListener('mousedown', e => { const a = e.target.closest('a'); if(a){
 
 app.addEventListener('click', e => {
   const rb = e.target.closest('[data-ret]');
-  if(rb){ showRet = rb.dataset.ret === 'true'; try{ localStorage.setItem('showRet', showRet ? '1' : '0'); }catch(err){} router(); return; }
+  if(rb){ showRet = rb.dataset.ret === 'true'; router(); return; }
   const b = e.target.closest('[data-reg]');
   if(!b) return;
   region = b.dataset.reg;
