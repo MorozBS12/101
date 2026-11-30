@@ -621,17 +621,6 @@ img[data-skin]:not([data-ok]){animation:pulse 1.1s ease-in-out infinite;border-r
 .tm-st.reg{color:var(--dia)}
 .tm-st.live{color:var(--up)}
 .tm-st.done{color:rgb(var(--t1-rgb))}
-.fm-m{margin-top:26px;padding:20px;border:2px solid var(--edge);border-radius:12px}
-.fm-m h2{font-family:'Pixelify Sans',system-ui,sans-serif;font-size:24px;font-weight:600;margin:0 0 14px}
-.fm-top{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
-.fm-rest{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:10px}
-.fm-p{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--slate);color:inherit;text-decoration:none;min-width:0}
-.fm-p:hover{background:var(--slate-2)}
-.fm-p img{width:32px;height:32px;image-rendering:pixelated;flex:0 0 auto}
-.fm-p b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fm-pl{font-family:'Pixelify Sans',system-ui,sans-serif;font-size:20px;font-weight:600;width:22px;text-align:center;color:var(--dim)}
-.fm-p.gold .fm-pl{color:#ecc45c}.fm-p.iron .fm-pl{color:#c9ced6}.fm-p.copper .fm-pl{color:#c98a52}
-.fm-p.gold{box-shadow:inset 0 0 0 2px rgba(236,196,92,.55)}
 .tm-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:20px}
 .tm-card{display:block;padding:18px;background:var(--slate);border-radius:12px;color:inherit;text-decoration:none;transition:background .15s;box-shadow:inset 0 0 0 1px transparent}
 .tm-card:hover{background:var(--slate-2)}
@@ -1026,35 +1015,6 @@ function regionBar(){
   return `<div class="regs">${btn('ALL', 'Все')}${list.map(r => btn(r, r)).join('')}</div>`;
 }
 
-// ---------- Зал славы ----------
-let fame = null;
-async function loadFame(){
-  if(OFFLINE){ fame = {majors: [], cups: [], off: true}; router(); return; }
-  try{ const r = await fetch(API + '/api/site/fame'); fame = r.ok ? await r.json() : {majors: [], cups: [], err: true}; }
-  catch(e){ fame = {majors: [], cups: [], err: true}; }
-  if(location.hash.startsWith('#/fame')) router();
-}
-function famePage(){
-  const head = `<h1 class="ph">${IC.fame}Зал славы</h1>`;
-  if(!fame) return head + '<div class="nores">Загрузка…</div>';
-  if(fame.off) return head + nores('Зал славы доступен на основном сайте.');
-  if(fame.err) return head + nores('Не удалось загрузить. Обнови страницу.');
-  if(!fame.majors.length && !fame.cups.length) return head + nores('Здесь появятся призёры мажоров.');
-  const MED = {1:'gold', 2:'iron', 3:'copper'};
-  const who = (nick, place, tier) => `<a href="#/player/${encodeURIComponent(nick)}" class="fm-p ${MED[place] || ''}">
-      <span class="fm-pl">${place}</span>${skinImg(nick)}<b${nmS(nick)}>${esc(nick)}</b>${tier ? badge(tier) : ''}</a>`;
-  const majors = fame.majors.map(m => {
-    const top = m.top.slice(0, 3), rest = m.top.slice(3, 8);
-    return `<section class="fm-m"><h2>Major ${esc(m.major)}</h2>
-      <div class="fm-top">${top.map(r => who(r.nick, r.place, r.tier)).join('')}</div>
-      ${rest.length ? `<div class="fm-rest">${rest.map(r => who(r.nick, r.place, r.tier)).join('')}</div>` : ''}
-      ${m.top.length > 8 ? `<div class="tm-hint">Всего участников с местом: ${m.top.length}</div>` : ''}</section>`;
-  }).join('');
-  const cups = fame.cups.length ? `<h2 class="sh">Турниры-мажоры на сайте</h2>` + fame.cups.map(c => `<section class="fm-m"><h2>${esc(c.name)}</h2>
-      <div class="fm-top">${c.places.map(r => who(r.nick, r.place)).join('')}</div></section>`).join('') : '';
-  return head + majors + cups;
-}
-
 function retBar(){
   const btn = (v, label) => `<button type="button" data-ret="${v}" class="${showRet === v ? 'on' : ''}">${label}</button>`;
   return `<div class="regs">${btn(false, 'Без R-тиров')}${btn(true, 'С R-тирами')}</div>`;
@@ -1070,7 +1030,6 @@ function renderMenu(on){
     KITS.map(k => li('#/' + k.route, k.name, kitIco(k))).join('') +
     `<div class="grp">Ещё</div>` +
     li('#/tournaments', 'Турниры', IC.cup) +
-    li('#/fame', 'Зал славы', IC.fame) +
     (me ? li('#/shop', 'Магазин', IC.shop) : '') +
     li('#/rules', 'Правила', IC.rules) +
     li('#/results', 'Results', IC.results) +
@@ -1353,7 +1312,6 @@ const IC = {
   team: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/></svg>',
   admin: '<svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6Z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>',
   kit: '<svg viewBox="0 0 24 24"><path d="M12 3 20 12 12 21 4 12Z"/></svg>',
-  fame: '<svg viewBox="0 0 24 24"><path d="M8 3l2 6M16 3l-2 6"/><circle cx="12" cy="15" r="5"/><path d="M12 13v4"/></svg>',
   cup: '<svg viewBox="0 0 24 24"><path d="M3 5h4v4H3zM3 15h4v4H3z"/><path d="M7 7h3v10H7M10 12h4"/><path d="M14 10h7v4h-7z"/></svg>',
   rules: '<svg viewBox="0 0 24 24"><path d="M6 3.5h9l3 3V20.5H6Z"/><path d="M9 9.5h6M9 13h6M9 16.5h4"/></svg>',
   shop: '<svg viewBox="0 0 24 24"><path d="M4 8h16l-1.5 11h-13Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
@@ -2595,7 +2553,7 @@ async function loadCosm(){
 function router(){
   const parts = (location.hash || '#/').split('/');
   const seg = parts[1] || '', arg = parts[2] || '';
-  const menuFor = {fame:'#/fame', rules:'#/rules', tournaments:'#/tournaments', results:'#/results', me:'#/me', player:'', team:'#/team', admin:'#/admin', shop:'#/shop', games:'#/games', login:'#/me'};
+  const menuFor = {rules:'#/rules', tournaments:'#/tournaments', results:'#/results', me:'#/me', player:'', team:'#/team', admin:'#/admin', shop:'#/shop', games:'#/games', login:'#/me'};
   KITS.forEach(k => { menuFor[k.route] = '#/' + k.route; });
   const kit = KITS.find(k => k.route === seg);
   const on = seg in menuFor ? menuFor[seg] : '#/';
@@ -2603,7 +2561,6 @@ function router(){
   let html = '';
   if(seg === 'rules')                html = rulesPage(arg);
   else if(seg === 'tournaments')     html = tournamentsPage(decodeURIComponent(arg));
-  else if(seg === 'fame')            html = famePage();
   else if(seg === 'login')           html = loginPage();
   else if(seg === 'shop')            html = me ? shopPage(arg) : loginPage();
   else if(!ready)                     html = '<div class="nores">Загрузка тир-листа…</div>';
@@ -2625,7 +2582,6 @@ function router(){
   wireMePage();
   startProfileFx();
   if(seg === 'team') loadTeam();
-  if(seg === 'fame' && !fame) loadFame();
   if(seg === 'admin') wireAdmin();
   if(seg === 'tournaments') wireTournaments(decodeURIComponent(arg));
   if(seg === 'shop') wireShop();
