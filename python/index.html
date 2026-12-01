@@ -59,6 +59,9 @@ h1,h2,.date,.num{font-family:Unbounded,Onest,sans-serif}
 .xbtn{border:2px solid currentColor;border-radius:999px;padding:8px 14px;min-height:44px;background:transparent;color:inherit;font:700 15px Onest,sans-serif;cursor:pointer;opacity:.9}
 .xbtn:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .sol{padding-top:26px}
+.sec{display:flex;justify-content:flex-end;padding:0 0 18px}
+.sec button{width:44px;height:44px;border:0;background:transparent;color:var(--muted);opacity:.35;font:400 22px Onest,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sec button:focus{outline:none}
 .sol{display:none;padding-top:18px}.sol.on{display:block;animation:up .35s ease}
 @keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.sol.on{animation:none}.tile,.btn,.btn svg{transition:none}}
@@ -218,7 +221,7 @@ const lesson=i=>{
   const r=document.documentElement.style;r.setProperty("--acc",x.c);r.setProperty("--on",x.o);
   document.title=`${x.d} · ${x.h}`;
   app.innerHTML=`<header class="band"><div class="ghost" aria-hidden="true">${x.n}</div><div class="wrap" style="position:relative">
-    <div class="top"><span>Урок ${x.n} · Інформатика</span><span class="tr"><a href="#">Усі теми</a><button class="xbtn" id="show" aria-expanded="false" aria-controls="sol">✕ Закрити</button></span></div>
+    <div class="top"><span>Урок ${x.n} · Інформатика</span><a href="#">Усі теми</a></div>
     <div class="date">${x.d}</div>
     <h1>${x.t}</h1>
   </div></header>
@@ -239,6 +242,7 @@ const lesson=i=>{
       ${p?`<a href="#${p.id}"><span>← ${p.d}</span><b>${p.h}</b></a>`:"<span></span>"}
       ${q?`<a class="r" href="#${q.id}"><span>${q.d} →</span><b>${q.h}</b></a>`:"<span></span>"}
     </nav>
+    <div class="sec"><button id="show" aria-expanded="false" aria-controls="sol" aria-label="Закрити">×</button></div>
   </main>`;
   const b=document.getElementById("show"),s=document.getElementById("sol");
   b.addEventListener("click",()=>{const on=s.classList.toggle("on");b.setAttribute("aria-expanded",on);if(on)s.scrollIntoView({behavior:"smooth",block:"start"})});
