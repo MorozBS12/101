@@ -55,6 +55,10 @@ h1,h2,.date,.num{font-family:Unbounded,Onest,sans-serif}
 .btn:active{transform:scale(.98)}
 .btn:focus-visible,.copy:focus-visible,.nav a:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
 .btn svg{transition:transform .25s}.btn[aria-expanded=true] svg{transform:rotate(180deg)}
+.top .tr{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.xbtn{border:2px solid currentColor;border-radius:999px;padding:8px 14px;min-height:44px;background:transparent;color:inherit;font:700 15px Onest,sans-serif;cursor:pointer;opacity:.9}
+.xbtn:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.sol{padding-top:26px}
 .sol{display:none;padding-top:18px}.sol.on{display:block;animation:up .35s ease}
 @keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.sol.on{animation:none}.tile,.btn,.btn svg{transition:none}}
@@ -203,7 +207,7 @@ const home=()=>{
   app.innerHTML=`<header class="hero"><div class="wrap">
     <div class="kicker">Інформатика · Python · грудень</div>
     <h1>Задачі до уроків 08.12 – 23.12</h1>
-    <p>Оберіть тему. У кожній задачі є умова і кнопка «Переглянути код».</p>
+    <p>Оберіть тему, щоб відкрити задачу.</p>
   </div></header>
   <main class="wrap"><div class="grid">${L.map(x=>`<a class="tile" href="#${x.id}" style="--c:${x.c};--o:${x.o}">
     <div class="num">${x.d}</div><div><b>${x.t}</b><span>Урок ${x.n} · ${x.h}</span></div></a>`).join("")}</div></main>`;
@@ -214,7 +218,7 @@ const lesson=i=>{
   const r=document.documentElement.style;r.setProperty("--acc",x.c);r.setProperty("--on",x.o);
   document.title=`${x.d} · ${x.h}`;
   app.innerHTML=`<header class="band"><div class="ghost" aria-hidden="true">${x.n}</div><div class="wrap" style="position:relative">
-    <div class="top"><span>Урок ${x.n} · Інформатика</span><a href="#">Усі теми</a></div>
+    <div class="top"><span>Урок ${x.n} · Інформатика</span><span class="tr"><a href="#">Усі теми</a><button class="xbtn" id="show" aria-expanded="false" aria-controls="sol">✕ Закрити</button></span></div>
     <div class="date">${x.d}</div>
     <h1>${x.t}</h1>
   </div></header>
@@ -223,7 +227,7 @@ const lesson=i=>{
       <div class="label"><i></i>Задача</div>
       <h2>${x.h}</h2>
       <div class="card">${x.body}</div>
-      <button class="btn" id="show" aria-expanded="false" aria-controls="sol">Переглянути код ${arrow}</button>
+      
       <section class="sol" id="sol">
         <div class="bar"><b>Розв'язок</b><button class="copy" id="copy">Копіювати</button></div>
         <pre class="code">${hl(x.code)}</pre>
@@ -237,7 +241,7 @@ const lesson=i=>{
     </nav>
   </main>`;
   const b=document.getElementById("show"),s=document.getElementById("sol");
-  b.addEventListener("click",()=>{const on=s.classList.toggle("on");b.setAttribute("aria-expanded",on);b.innerHTML=(on?"Сховати код ":"Переглянути код ")+arrow;if(on)s.scrollIntoView({behavior:"smooth",block:"start"})});
+  b.addEventListener("click",()=>{const on=s.classList.toggle("on");b.setAttribute("aria-expanded",on);if(on)s.scrollIntoView({behavior:"smooth",block:"start"})});
   const c=document.getElementById("copy");
   c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(x.code);c.textContent="Скопійовано"}catch(e){c.textContent="Не вдалося"}setTimeout(()=>c.textContent="Копіювати",1600)});
 };
