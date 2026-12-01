@@ -621,6 +621,19 @@ img[data-skin]:not([data-ok]){animation:pulse 1.1s ease-in-out infinite;border-r
 .tm-st.reg{color:var(--dia)}
 .tm-st.live{color:var(--up)}
 .tm-st.done{color:rgb(var(--t1-rgb))}
+.log button{font:inherit;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:6px;border:1px solid var(--edge);background:var(--slate-2);color:var(--ink);cursor:pointer;white-space:nowrap}
+.log button:hover{border-color:var(--ink)}
+.lt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.lt{display:flex;flex-direction:column;gap:10px;padding:16px;border:2px solid var(--edge);border-radius:12px}
+.lt-hd{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.lt-hd b{font-size:17px}
+.lt p{margin:0;color:var(--dim);font-size:14px;line-height:1.45}
+.lt-tag{font-size:12px;color:var(--dim);border:1px solid var(--edge);border-radius:6px;padding:2px 6px;white-space:nowrap}
+.lt-meta{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--dim)}
+.lt-meta b{color:var(--ink)}
+.lt-in{width:100%;padding:10px;border-radius:8px;border:1px solid var(--edge);background:var(--slate-2);color:var(--ink);font:inherit}
+.lt .rowf{display:flex;gap:8px}
+.lt .rowf .lt-in{flex:1;min-width:0}
 .tm-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:20px}
 .tm-card{display:block;padding:18px;background:var(--slate);border-radius:12px;color:inherit;text-decoration:none;transition:background .15s;box-shadow:inset 0 0 0 1px transparent}
 .tm-card:hover{background:var(--slate-2)}
@@ -1650,6 +1663,51 @@ document.addEventListener('click', async e => {
   }catch(err){ betMsg = {ok:false, text:err.message}; admRefresh(); }
 });
 
+let amk = null, amkMsg = null;
+function mktHtml(){
+  if(!amk){ admApi('market').then(d => { amk = d; admRefresh(); }).catch(e => { amk = {lots:[], auctions:[], orders:[]}; amkMsg = {ok:false, text:e.message}; admRefresh(); }); }
+  const d = amk || {lots:[], auctions:[], orders:[]};
+  const msg = amkMsg ? `<div class="msg ${amkMsg.ok ? 'ok' : 'err'}">${esc(amkMsg.text)}</div>` : '';
+  const give = x => x.roleId ? `роль ${esc(x.roleId)} выдаёт бот${x.days ? `, на ${x.days} дн.` : ''}` : 'выдаёт стафф вручную';
+  const common = p => `
+    <div class="rowf"><input id="${p}Title" placeholder="Название, например «Кастомная роль»" maxlength="60"></div>
+    <div class="rowf" style="margin-top:8px"><input id="${p}Desc" placeholder="Описание (необязательно)" maxlength="300"></div>
+    <div class="rowf" style="margin-top:8px"><input id="${p}Role" placeholder="ID роли (бот выдаст сам)"><input id="${p}Days" type="number" placeholder="Дней (пусто - навсегда)" style="max-width:220px"></div>
+    <div class="rowf" style="margin-top:8px"><input id="${p}Note" placeholder="Вопрос покупателю, напр. «Название и цвет роли»" maxlength="80"></div>`;
+  const lots = d.lots.map(l => `<div><span><b>${esc(l.title)}</b> · ${l.price} · ${give(l)} · продано ${l.sold}${l.stock != null ? `, осталось ${l.stock}` : ''}${l.active ? '' : ' · <i>скрыт</i>'}</span><span style="display:flex;gap:6px"><button type="button" data-ltog="${l.id}">${l.active ? 'Скрыть' : 'Показать'}</button><button type="button" data-ldel="${l.id}">Удалить</button></span></div>`).join('') || '<div><span>Лотов пока нет</span></div>';
+  const stA = {open:'идёт', done:'закончен', cancel:'отменён'};
+  const aucs = d.auctions.map(a => `<div><span><b>${esc(a.title)}</b> · ${stA[a.status]}${a.status === 'open' ? `, до ${new Date(a.endsAt).toLocaleString('ru')}` : ''} · ${a.top ? `ставка ${a.top.amount} - ${esc(a.top.name)}` : `старт ${a.start}, ставок нет`}${a.winner ? ` · победил <b>${esc(a.winner)}</b>` : ''}</span><span><button type="button" data-acan="${a.id}">${a.status === 'open' ? 'Отменить (вернуть ставку)' : 'Убрать'}</button></span></div>`).join('') || '<div><span>Аукционов пока нет</span></div>';
+  const orders = d.orders.map(o => `<div><span>${new Date(o.at).toLocaleString('ru')} · <b>${esc(o.name)}</b> · ${esc(o.item)} · ${o.price}${o.answer ? ` · «${esc(o.answer)}»` : ''}${o.err ? ` · <b style="color:#e06c6c">${esc(o.err)}</b>` : ''}</span><span>${o.status === 'done' ? `Выдано <button type="button" data-odone="${o.id}">Вернуть в «ждёт»</button>` : `<button type="button" data-odone="${o.id}">Выдал</button>`}</span></div>`).join('') || '<div><span>Покупок пока нет</span></div>';
+  return `<h2 class="sh" style="margin-top:0">Новый лот</h2>
+  <div class="bind" style="margin-top:0">${common('lt')}
+    <div class="rowf" style="margin-top:8px"><input id="ltPrice" type="number" placeholder="Цена" style="max-width:150px"><input id="ltStock" type="number" placeholder="Штук (пусто - без лимита)" style="max-width:240px"><button type="button" id="ltGo">Выставить</button></div>
+  </div>
+  <h2 class="sh">Новый аукцион</h2>
+  <div class="bind" style="margin-top:0">${common('au')}
+    <div class="rowf" style="margin-top:8px"><input id="auStart" type="number" placeholder="Старт" style="max-width:120px"><input id="auStep" type="number" placeholder="Шаг (10)" style="max-width:120px"><input id="auHours" type="number" step="0.5" placeholder="Сколько часов" style="max-width:150px"><button type="button" id="auGo">Запустить</button></div>
+  </div>
+  ${msg}
+  <h2 class="sh">Покупки</h2><div class="log">${orders}</div>
+  <h2 class="sh">Лоты</h2><div class="log">${lots}</div>
+  <h2 class="sh">Аукционы</h2><div class="log">${aucs}</div>`;
+}
+document.addEventListener('click', async e => {
+  const id = e.target.id, v = x => (document.getElementById(x) || {}).value || '';
+  const t = e.target.closest('[data-ltog],[data-ldel],[data-acan],[data-odone]');
+  if(id !== 'admMkt' && id !== 'ltGo' && id !== 'auGo' && !t) return;
+  try{
+    if(id === 'admMkt'){ admSel = '__mkt'; amk = null; amkMsg = null; admRefresh(); return; }
+    const item = p => ({title: v(p + 'Title'), desc: v(p + 'Desc'), roleId: v(p + 'Role'), days: v(p + 'Days'), note: v(p + 'Note')});
+    if(id === 'ltGo'){ amk = await admApi('market/lot', {...item('lt'), price: v('ltPrice'), stock: v('ltStock')}); amkMsg = {ok:true, text:'Лот выставлен, он уже в магазине во вкладке «Лоты»'}; }
+    else if(id === 'auGo'){ amk = await admApi('market/auction', {...item('au'), start: v('auStart'), step: v('auStep'), hours: v('auHours')}); amkMsg = {ok:true, text:'Аукцион запущен'}; }
+    else if(t.dataset.ltog) amk = await admApi('market/lot/toggle', {id: t.dataset.ltog});
+    else if(t.dataset.ldel){ if(!confirm('Удалить лот?')) return; amk = await admApi('market/lot/delete', {id: t.dataset.ldel}); }
+    else if(t.dataset.acan){ if(!confirm('Точно?')) return; amk = await admApi('market/auction/cancel', {id: t.dataset.acan}); }
+    else if(t.dataset.odone) amk = await admApi('market/order/done', {id: t.dataset.odone});
+  }catch(err){ amkMsg = {ok:false, text:err.message}; }
+  admRefresh();
+});
+
 function adminPage(){
   const head = `<h1 class="ph">${IC.admin}Панель</h1>`;
   if(OFFLINE) return head + nores('Страница не найдена.');
@@ -1674,6 +1732,7 @@ function adminPage(){
       <div id="admList" class="adm-list">${admListHtml()}</div>
       <button type="button" class="adm-out" id="admCoins">Монетки</button>
       <button type="button" class="adm-out" id="admBets">Ставки</button>
+      <button type="button" class="adm-out" id="admMkt">Лоты и аукцион</button>
       <a class="adm-out" href="#/tournaments" style="text-decoration:none">Турниры</a>
       <button type="button" class="adm-out" id="admBackup">Скачать копию базы</button>
       <button type="button" class="adm-out" id="admOut">Выйти из панели</button>
@@ -1698,6 +1757,7 @@ function admListHtml(){
 function admEditHtml(){
   if(admSel === '__coins') return coinsHtml();
   if(admSel === '__bets') return betsHtml();
+  if(admSel === '__mkt') return mktHtml();
   if(!admSel) return `<div class="adm-hint">Выбери игрока слева — тут можно сменить ник, поставить тир или убрать из топа.</div>`;
   const p = players.find(x => x.name.toLowerCase() === admSel.toLowerCase());
   const name = p ? p.name : admSel;
@@ -2370,13 +2430,14 @@ async function shopLoad(){
   if(location.hash.startsWith('#/shop')) router();
 }
 function shopTabs(tab){
-  const t = [['', 'Магазин'], ['case', 'Кейс'], ['games', 'Игры'], ['predict', 'Прогнозы'], ['season', 'Сезон'], ['balance', 'Баланс']];
+  const t = [['', 'Магазин'], ['lots', 'Лоты'], ['case', 'Кейс'], ['games', 'Игры'], ['predict', 'Прогнозы'], ['season', 'Сезон'], ['balance', 'Баланс']];
   return `<nav class="rtabs">${t.map(([k, n]) => `<a href="#/shop${k ? '/' + k : ''}" class="${k === tab ? 'on' : ''}">${n}</a>`).join('')}</nav>`;
 }
 function shopPage(tab){
-  tab = ['games', 'balance', 'case', 'predict', 'season'].includes(tab) ? tab : '';
+  tab = ['games', 'balance', 'case', 'predict', 'season', 'lots'].includes(tab) ? tab : '';
   const head = `<h1 class="ph">Магазин</h1>${shopTabs(tab)}`;
   if(tab === 'games') return head + gamesBody(game && game.kind || 'tier');
+  if(tab === 'lots') return head + lotsBody();
   if(!shop){ shopLoad(); return head + '<div class="nores">Загрузка…</div>'; }
   if(shop.error) return head + nores('Магазин не загрузился. Обнови страницу.');
   const u = shop.me;
@@ -2477,6 +2538,73 @@ function balanceBody(u){
   <h2 class="sh">Как заработать</h2><div class="log">${earn}</div>
   <h2 class="sh">История</h2><div class="log">${rows}</div>`;
 }
+// ---------- лоты и аукцион ----------
+let mkt = null, mktMsg = null, mktTimer = null;
+async function mktLoad(){
+  try{ const r = await fetch(API + '/api/market', {credentials:'include'}); mkt = await r.json(); }
+  catch(e){ mkt = {error: true}; }
+  if(location.hash.startsWith('#/shop/lots')) router();
+}
+const left = ms => { if(ms <= 0) return 'закончился'; const m = Math.floor(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  return d ? `${d} д ${h % 24} ч` : h ? `${h} ч ${m % 60} мин` : m ? `${m} мин ${Math.floor(ms / 1000) % 60} с` : `${Math.floor(ms / 1000)} с`; };
+function lotsBody(){
+  if(!mkt){ mktLoad(); return '<div class="nores">Загрузка…</div>'; }
+  if(mkt.error) return nores('Не загрузилось. Обнови страницу.');
+  const msg = mktMsg ? `<div class="msg ${mktMsg.ok ? 'ok' : 'err'}" style="margin:10px 0">${esc(mktMsg.text)}</div>` : '';
+  const term = d => d ? `<span class="lt-tag">на ${d} дн.</span>` : '';
+  const lots = mkt.lots.map(l => `<div class="lt">
+      <div class="lt-hd"><b>${esc(l.title)}</b>${term(l.days)}</div>
+      ${l.desc ? `<p>${esc(l.desc)}</p>` : ''}
+      <div class="lt-meta"><span class="coins">${coinImg()}${l.price}</span>${l.stock != null ? `<span>Осталось: ${l.stock}</span>` : ''}</div>
+      ${l.note ? `<input class="lt-in" data-ans="${l.id}" placeholder="${esc(l.note)}" maxlength="120">` : ''}
+      <button type="button" class="btn1" data-lot="${l.id}"${l.stock === 0 || (me && me.coins < l.price) ? ' disabled' : ''}>${l.stock === 0 ? 'Закончился' : 'Купить за ' + l.price}</button>
+    </div>`).join('');
+  const now = Date.now();
+  const aucs = mkt.auctions.map(a => {
+    const open = a.status === 'open' && a.endsAt > now;
+    return `<div class="lt auc">
+      <div class="lt-hd"><b>${esc(a.title)}</b>${term(a.days)}</div>
+      ${a.desc ? `<p>${esc(a.desc)}</p>` : ''}
+      <div class="lt-meta">${a.top ? `<span>Ставка: <span class="coins">${coinImg()}${a.top.amount}</span> - ${a.top.me ? '<b>твоя</b>' : esc(a.top.name)}</span>` : `<span>Старт: <span class="coins">${coinImg()}${a.start}</span></span>`}<span>Ставок: ${a.bids}</span></div>
+      ${open ? `<div class="lt-meta"><span>До конца: <b data-ends="${a.endsAt}">${left(a.endsAt - now)}</b></span><span>Шаг: ${a.step}</span></div>
+        ${a.note ? `<input class="lt-in" data-ans="${a.id}" placeholder="${esc(a.note)}" maxlength="120">` : ''}
+        <div class="rowf"><input type="number" class="lt-in" data-amt="${a.id}" value="${a.min}" min="${a.min}" step="${a.step}"><button type="button" class="btn1" data-bid="${a.id}"${a.top && a.top.me ? ' disabled' : ''}>${a.top && a.top.me ? 'Ты лидируешь' : 'Поставить'}</button></div>`
+      : `<div class="lt-meta"><span>${a.winner ? `Победил <b>${a.iWon ? 'ты' : esc(a.winner)}</b>` : 'Закончился без ставок'}</span></div>`}
+    </div>`;
+  }).join('');
+  const st = {new: 'Ждёт выдачи', auto: 'Выдаётся…', done: 'Выдано'};
+  const orders = (mkt.orders || []).map(o => `<div><span>${esc(o.item)}${o.answer ? ' · ' + esc(o.answer) : ''}</span><span>${st[o.status] || ''}${o.until ? ` до ${new Date(o.until).toLocaleDateString('ru')}` : ''}</span></div>`).join('');
+  return msg
+    + `<p style="color:var(--dim);margin:14px 0 0">Кастомные роли и випки - украшения в Discord. Роль выдаётся сама, если её нужно оформить - стафф выдаст в течение дня.</p>`
+    + `<h2 class="sh">Лоты</h2>` + (lots ? `<div class="lt-grid">${lots}</div>` : '<p style="color:var(--dim)">Сейчас лотов нет.</p>')
+    + `<h2 class="sh">Аукцион</h2>` + (aucs ? `<div class="lt-grid">${aucs}</div><p style="color:var(--dim);font-size:13.5px">Ставка сразу списывается. Если тебя перебили - монетки возвращаются. Ставка в последние 2 минуты продлевает аукцион на 2 минуты.</p>` : '<p style="color:var(--dim)">Сейчас аукционов нет.</p>')
+    + (orders ? `<h2 class="sh">Мои покупки</h2><div class="log">${orders}</div>` : '');
+}
+function wireLots(){
+  clearInterval(mktTimer);
+  if(!location.hash.startsWith('#/shop/lots')) return;
+  mktTimer = setInterval(() => {
+    if(!location.hash.startsWith('#/shop/lots')) return clearInterval(mktTimer);
+    let ended = false;
+    app.querySelectorAll('[data-ends]').forEach(el => { const ms = +el.dataset.ends - Date.now(); el.textContent = left(ms); if(ms <= 0) ended = true; });
+    if(ended){ clearInterval(mktTimer); setTimeout(() => { mkt = null; router(); }, 1500); }
+  }, 1000);
+  app.querySelectorAll('[data-lot],[data-bid]').forEach(b => b.addEventListener('click', async () => {
+    const id = b.dataset.lot || b.dataset.bid, ans = app.querySelector(`[data-ans="${id}"]`);
+    const body = {id, answer: ans ? ans.value : ''};
+    if(b.dataset.bid) body.amount = +app.querySelector(`[data-amt="${id}"]`).value;
+    else if(!confirm('Купить этот лот?')) return;
+    b.disabled = true;
+    try{
+      const r = await fetch(API + '/api/market/' + (b.dataset.bid ? 'bid' : 'buy'), {method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+      const d = await r.json(); if(!r.ok) throw new Error(d.error);
+      mkt = d; me = {...(me || {}), ...d.me}; if(shop) shop.me = d.me; renderAuth();
+      mktMsg = {ok: true, text: b.dataset.bid ? 'Ставка принята' : 'Куплено! Смотри «Мои покупки» внизу'};
+    }catch(e){ mktMsg = {ok: false, text: e.message || 'Не получилось'}; }
+    router();
+  }));
+}
+
 function wireShop(){
   app.querySelectorAll('[data-buy],[data-eq]').forEach(b => b.addEventListener('click', async () => {
     const buy = !!b.dataset.buy, type = b.dataset.buy || b.dataset.eq, key = b.dataset.key || null;
@@ -2491,6 +2619,7 @@ function wireShop(){
     router();
   }));
   wireGames();
+  wireLots();
 }
 
 let game = null, gameRes = '';
