@@ -89,6 +89,18 @@ pre{overflow-x:auto;margin:0;border-radius:18px;padding:18px 20px;font:14.5px/1.
 {
 const L=[
 {
+"id": "t0412",
+"n": 39,
+"d": "04.12",
+"c": "#0b8fd6",
+"o": "#fff",
+"t": "Рядки: основні операції, індексація, методи",
+"h": "Аналіз речення",
+"body": "<p>Задайте в коді рядок-речення:</p>\n<p><code>\"Я вивчаю Python у школі і мені це подобається\"</code></p>\n<ol><li>Виведіть речення і його довжину (<code>len()</code>).</li>\n<li>Порахуйте кількість <b>пробілів</b> (<code>.count(\" \")</code>) і за ними — кількість слів.</li>\n<li>Виведіть речення <b>великими</b> (<code>.upper()</code>) і <b>малими</b> (<code>.lower()</code>) літерами.</li>\n<li>Виведіть першу й останню літеру (індекси <code>0</code> і <code>-1</code>) та перші 8 символів (зріз <code>[0:8]</code>).</li>\n<li>Розбийте речення на слова (<code>.split()</code>) і виведіть перше й останнє слово.</li>\n<li>Перевірте через <code>in</code>, чи є в реченні слово «Python».</li></ol>",
+"code": "sentence = \"Я вивчаю Python у школі і мені це подобається\"\n\nprint(\"Речення:\", sentence)\nprint(\"Довжина:\", len(sentence), \"символів\")\n\nspaces = sentence.count(\" \")\nprint(\"Кількість пробілів:\", spaces)\nprint(\"Кількість слів:\", spaces + 1)\n\nprint(\"Великими літерами:\", sentence.upper())\nprint(\"Малими літерами:\", sentence.lower())\n\nprint(\"Перша літера:\", sentence[0])\nprint(\"Остання літера:\", sentence[-1])\nprint(\"Перші 8 символів:\", sentence[0:8])\n\nwords = sentence.split()\nprint(\"Перше слово:\", words[0])\nprint(\"Останнє слово:\", words[-1])\n\nif \"Python\" in sentence:\n    print(\"У реченні є слово Python\")\nelse:\n    print(\"Слова Python немає\")",
+"out": "Речення: Я вивчаю Python у школі і мені це подобається\nДовжина: 45 символів\nКількість пробілів: 8\nКількість слів: 9\nВеликими літерами: Я ВИВЧАЮ PYTHON У ШКОЛІ І МЕНІ ЦЕ ПОДОБАЄТЬСЯ\nМалими літерами: я вивчаю python у школі і мені це подобається\nПерша літера: Я\nОстання літера: я\nПерші 8 символів: Я вивчаю\nПерше слово: Я\nОстаннє слово: подобається\nУ реченні є слово Python"
+},
+{
 "id": "t0812",
 "n": 40,
 "d": "08.12",
@@ -209,7 +221,7 @@ const home=()=>{
   document.title="Python: задачі грудня";
   app.innerHTML=`<header class="hero"><div class="wrap">
     <div class="kicker">Інформатика · Python · грудень</div>
-    <h1>Задачі до уроків 08.12 – 23.12</h1>
+    <h1>Задачі до уроків 04.12 – 23.12</h1>
     <p>Оберіть тему, щоб відкрити задачу.</p>
   </div></header>
   <main class="wrap"><div class="grid">${L.map(x=>`<a class="tile" href="#${x.id}" style="--c:${x.c};--o:${x.o}">
