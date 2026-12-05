@@ -623,6 +623,28 @@ img[data-skin]:not([data-ok]){animation:pulse 1.1s ease-in-out infinite;border-r
 .tm-st.done{color:rgb(var(--t1-rgb))}
 .log button{font:inherit;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:6px;border:1px solid var(--edge);background:var(--slate-2);color:var(--ink);cursor:pointer;white-space:nowrap}
 .log button:hover{border-color:var(--ink)}
+.gd{padding:20px;border:2px solid var(--edge);border-radius:12px}
+.gd-prev{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:22px;border-radius:10px;background:var(--slate)}
+.gd-prev b{font-family:'Pixelify Sans',system-ui,sans-serif;font-size:42px;font-weight:700;line-height:1.1}
+.gd-bar{display:inline-block;width:46px;height:14px;border-radius:4px;flex:0 0 auto}
+.gd-bar.big{width:100%;height:18px;border-radius:6px}
+.gd-lbl{margin:16px 0 8px;font-size:13.5px;color:var(--dim)}.gd-lbl b{color:var(--ink)}
+.gd-stops{display:flex;gap:10px;align-items:center}
+.gd-stop{position:relative;width:54px;height:54px;border-radius:10px;cursor:pointer;box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}
+.gd-stop.on{outline:3px solid var(--ink);outline-offset:3px}
+.gd-stop input{position:absolute;right:3px;bottom:3px;width:20px;height:20px;padding:0;border:2px solid #fff;border-radius:50%;cursor:pointer;background:none;overflow:hidden}
+.gd-stop input::-webkit-color-swatch-wrapper{padding:0}.gd-stop input::-webkit-color-swatch{border:none;border-radius:50%}
+.gd-stop button{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;border:none;background:var(--ink);color:var(--ground);font-weight:700;cursor:pointer;line-height:1}
+.gd-add{width:54px;height:54px;border-radius:10px;border:2px dashed var(--edge);background:none;color:var(--dim);font-size:24px;cursor:pointer}
+.gd-pal{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.gd-row{display:flex;gap:6px;flex-wrap:wrap}
+.gd-sw{width:30px;height:30px;border-radius:7px;border:none;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);transition:transform .1s}
+.gd-sw:hover{transform:scale(1.15)}
+.gd-rng{width:100%;max-width:420px;accent-color:var(--ink)}
+.gd-pres{display:flex;gap:8px;flex-wrap:wrap}
+.gd-pre{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;border-radius:8px;border:1px solid var(--edge);background:var(--slate);color:var(--ink);font:inherit;font-size:13.5px;cursor:pointer}
+.gd-pre:hover{border-color:var(--ink)}
+.gd-pre span{width:30px;height:20px;border-radius:5px}
 .lt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
 .lt{display:flex;flex-direction:column;gap:10px;padding:16px;border:2px solid var(--edge);border-radius:12px}
 .lt-hd{display:flex;align-items:center;gap:8px;justify-content:space-between}
@@ -1663,6 +1685,83 @@ document.addEventListener('click', async e => {
   }catch(err){ betMsg = {ok:false, text:err.message}; admRefresh(); }
 });
 
+// ---------- редактор градиентов ----------
+// палитра: насыщенные цвета по оттенкам, светлые и тёмные ряды - чтобы градиенты выходили яркими
+const PAL = [
+  ['#ff1744','#ff5252','#ff6f91','#ff4081','#f50057','#d500f9','#aa00ff','#7c4dff','#651fff','#3d5afe'],
+  ['#2979ff','#00b0ff','#00e5ff','#1de9b6','#00e676','#76ff03','#c6ff00','#ffea00','#ffc400','#ff9100'],
+  ['#ff3d00','#ff7a1a','#ffd166','#fff3b0','#f2c94c','#c98a1e','#b9fff6','#7fd9ff','#e8fbff','#ffffff'],
+  ['#ffd1dc','#ffc6ff','#e0c3fc','#bdb2ff','#a0c4ff','#9bf6ff','#caffbf','#fdffb6','#ffd6a5','#ffadad'],
+  ['#8b0000','#5b0e2d','#3a0ca3','#240046','#0b3d91','#004d40','#1b5e20','#3e2723','#2b2b2b','#000000'],
+];
+const GPRE = [
+  ['Неон', ['#ff00aa','#7c4dff','#00e5ff']], ['Лава', ['#ffea00','#ff3d00','#8b0000']], ['Океан', ['#9bf6ff','#2979ff','#240046']],
+  ['Сакура', ['#ffd1dc','#ff6f91','#d500f9']], ['Лайм', ['#fdffb6','#76ff03','#00b0ff']], ['Вишня', ['#ff1744','#5b0e2d']],
+  ['Аврора', ['#00e676','#00e5ff','#7c4dff','#ff4081']], ['Мята', ['#e8fbff','#1de9b6','#004d40']], ['Пламя', ['#fff3b0','#ff9100','#ff1744']],
+  ['Космос', ['#3a0ca3','#7c4dff','#ffc6ff']], ['Радуга', ['#ff1744','#ffea00','#00e676','#2979ff']], ['Тень', ['#ffffff','#2b2b2b']],
+];
+let agr = null, agrMsg = null, ged = {key: null, name: '', colors: ['#ff00aa', '#7c4dff', '#00e5ff'], angle: 90, price: 1500, sel: 0};
+const gcss = g => `linear-gradient(${g.angle}deg,${g.colors.join(',')})`;
+function gradHtml(){
+  if(!agr){ admApi('grad').then(d => { agr = d.list; admRefresh(); }).catch(e => { agr = []; agrMsg = {ok:false, text:e.message}; admRefresh(); }); }
+  const nick = (me && me.mc) || 'MorozBS';
+  const stops = ged.colors.map((c, i) => `<div class="gd-stop${i === ged.sel ? ' on' : ''}" data-gsel="${i}" style="background:${c}">
+      <input type="color" value="${c}" data-gcol="${i}" title="Точный цвет">${ged.colors.length > 2 ? `<button type="button" data-gdel="${i}" title="Убрать цвет">×</button>` : ''}</div>`).join('')
+    + (ged.colors.length < 4 ? `<button type="button" class="gd-add" data-gadd>+</button>` : '');
+  const pal = PAL.map(row => `<div class="gd-row">${row.map(c => `<button type="button" class="gd-sw" data-gpick="${c}" style="background:${c}" title="${c}"></button>`).join('')}</div>`).join('');
+  const pre = GPRE.map(([n, cs], i) => `<button type="button" class="gd-pre" data-gpre="${i}"><span style="background:linear-gradient(90deg,${cs.join(',')})"></span>${n}</button>`).join('');
+  const msg = agrMsg ? `<div class="msg ${agrMsg.ok ? 'ok' : 'err'}">${esc(agrMsg.text)}</div>` : '';
+  const list = (agr || []).map(g => `<div><span style="display:flex;align-items:center;gap:10px"><span class="gd-bar" style="background:${g.css}"></span><b class="gn" style="background-image:${g.css}">${esc(g.name)}</b> · ${g.price} · купили ${g.owners}${g.hidden ? ' · <i>скрыт</i>' : ''}</span>
+      <span style="display:flex;gap:6px"><button type="button" data-gedit="${g.key}">Изменить</button><button type="button" data-gtog="${g.key}">${g.hidden ? 'Показать' : 'Скрыть'}</button><button type="button" data-grm="${g.key}">Удалить</button></span></div>`).join('') || '<div><span>Своих градиентов пока нет</span></div>';
+  return `<h2 class="sh" style="margin-top:0">${ged.key ? 'Изменить градиент' : 'Новый градиент'}</h2>
+  <div class="gd">
+    <div class="gd-prev" style="--g:${gcss(ged)}"><b class="gn" style="background-image:${gcss(ged)}">${esc(nick)}</b><span class="gd-bar big" style="background:${gcss(ged)}"></span></div>
+    <div class="gd-lbl">Цвета - нажми на цвет, потом выбери в палитре</div>
+    <div class="gd-stops">${stops}</div>
+    <div class="gd-pal">${pal}</div>
+    <div class="gd-lbl">Направление: <b id="gdAngV">${ged.angle}°</b></div>
+    <input type="range" min="0" max="360" step="15" value="${ged.angle}" id="gdAng" class="gd-rng">
+    <div class="gd-lbl">Готовые - для старта</div>
+    <div class="gd-pres">${pre}<button type="button" class="gd-pre" data-grand><span style="background:conic-gradient(#ff1744,#ffea00,#00e676,#2979ff,#d500f9,#ff1744)"></span>Случайный</button></div>
+    <div class="rowf" style="margin-top:14px"><input id="gdName" placeholder="Название, например «Неон»" maxlength="24" value="${esc(ged.name)}"><input id="gdPrice" type="number" value="${ged.price}" style="max-width:140px" title="Цена"><button type="button" id="gdSave">${ged.key ? 'Сохранить' : 'Добавить в магазин'}</button>${ged.key ? '<button type="button" id="gdNew" class="ghost">Новый</button>' : ''}</div>
+  </div>
+  ${msg}
+  <h2 class="sh">Свои градиенты</h2><div class="log">${list}</div>
+  <p style="color:var(--dim);font-size:13.5px">Скрытый градиент пропадает из магазина, но у тех, кто купил, остаётся. Удалённый пропадает и у них.</p>`;
+}
+function gradPaint(){ // обновить превью без перерисовки страницы
+  const css = gcss(ged), pv = document.querySelector('.gd-prev');
+  if(!pv) return;
+  pv.querySelector('b').style.backgroundImage = css; pv.querySelector('.gd-bar').style.background = css;
+  document.querySelectorAll('.gd-stop').forEach((el, i) => { el.style.background = ged.colors[i]; const ci = el.querySelector('input'); if(ci) ci.value = ged.colors[i]; });
+}
+const gradKeep = () => { const n = document.getElementById('gdName'), pr = document.getElementById('gdPrice'); if(n) ged.name = n.value; if(pr) ged.price = +pr.value || 1500; };
+document.addEventListener('input', e => {
+  if(e.target.id === 'gdAng'){ ged.angle = +e.target.value; document.getElementById('gdAngV').textContent = ged.angle + '°'; gradPaint(); }
+  if(e.target.dataset && e.target.dataset.gcol){ ged.colors[+e.target.dataset.gcol] = e.target.value; gradPaint(); }
+});
+document.addEventListener('click', async e => {
+  const t = e.target.closest('#admGrad,#gdSave,#gdNew,[data-gsel],[data-gpick],[data-gadd],[data-gdel],[data-gpre],[data-grand],[data-gedit],[data-gtog],[data-grm]');
+  if(!t || e.target.matches('input[type=color]')) return;
+  const d = t.dataset;
+  if(t.id === 'admGrad'){ admSel = '__grad'; agr = null; agrMsg = null; admRefresh(); return; }
+  gradKeep();
+  if(d.gsel !== undefined && !d.gdel){ ged.sel = +d.gsel; }
+  else if(d.gpick){ ged.colors[ged.sel] = d.gpick; gradPaint(); return; }
+  else if(d.gadd !== undefined){ ged.colors.push(ged.colors[ged.colors.length - 1]); ged.sel = ged.colors.length - 1; }
+  else if(d.gdel !== undefined){ e.stopPropagation(); ged.colors.splice(+d.gdel, 1); ged.sel = Math.min(ged.sel, ged.colors.length - 1); }
+  else if(d.gpre !== undefined){ const [n, cs] = GPRE[+d.gpre]; ged.colors = cs.slice(); ged.sel = 0; if(!ged.name) ged.name = n; }
+  else if(d.grand !== undefined){ const flat = PAL.slice(0, 4).flat(), n = 2 + Math.floor(Math.random() * 2); ged.colors = Array.from({length: n}, () => flat[Math.floor(Math.random() * flat.length)]); ged.angle = [45, 90, 135, 180][Math.floor(Math.random() * 4)]; ged.sel = 0; }
+  else if(d.gedit){ const g = agr.find(x => x.key === d.gedit); ged = {key: g.key, name: g.name, colors: g.colors.slice(), angle: g.angle, price: g.price, sel: 0}; }
+  else if(t.id === 'gdNew'){ ged = {key: null, name: '', colors: ['#ff00aa', '#7c4dff', '#00e5ff'], angle: 90, price: 1500, sel: 0}; }
+  else try{
+    if(t.id === 'gdSave'){ agr = (await admApi('grad', {key: ged.key, name: ged.name, colors: ged.colors, angle: ged.angle, price: ged.price})).list; agrMsg = {ok:true, text: ged.key ? 'Сохранено' : 'Градиент уже в магазине'}; ged = {key: null, name: '', colors: ged.colors, angle: ged.angle, price: ged.price, sel: 0}; loadCosm && loadCosm(); }
+    else if(d.gtog) agr = (await admApi('grad/toggle', {key: d.gtog})).list;
+    else if(d.grm){ if(!confirm('Удалить градиент? У тех, кто его купил, он тоже пропадёт.')) return; agr = (await admApi('grad/delete', {key: d.grm})).list; }
+  }catch(err){ agrMsg = {ok:false, text: err.message}; }
+  admRefresh();
+});
+
 let amk = null, amkMsg = null;
 function mktHtml(){
   if(!amk){ admApi('market').then(d => { amk = d; admRefresh(); }).catch(e => { amk = {lots:[], auctions:[], orders:[]}; amkMsg = {ok:false, text:e.message}; admRefresh(); }); }
@@ -1733,6 +1832,7 @@ function adminPage(){
       <button type="button" class="adm-out" id="admCoins">Монетки</button>
       <button type="button" class="adm-out" id="admBets">Ставки</button>
       <button type="button" class="adm-out" id="admMkt">Лоты и аукцион</button>
+      <button type="button" class="adm-out" id="admGrad">Градиенты</button>
       <a class="adm-out" href="#/tournaments" style="text-decoration:none">Турниры</a>
       <button type="button" class="adm-out" id="admBackup">Скачать копию базы</button>
       <button type="button" class="adm-out" id="admOut">Выйти из панели</button>
@@ -1758,6 +1858,7 @@ function admEditHtml(){
   if(admSel === '__coins') return coinsHtml();
   if(admSel === '__bets') return betsHtml();
   if(admSel === '__mkt') return mktHtml();
+  if(admSel === '__grad') return gradHtml();
   if(!admSel) return `<div class="adm-hint">Выбери игрока слева — тут можно сменить ник, поставить тир или убрать из топа.</div>`;
   const p = players.find(x => x.name.toLowerCase() === admSel.toLowerCase());
   const name = p ? p.name : admSel;
