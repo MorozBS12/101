@@ -2551,11 +2551,19 @@ function shopPage(tab){
   const btn = (type, it) => {
     if(!u) return `<a class="btn2" href="#/login">Войти, чтобы купить</a>`;
     const tk = type + ':' + it.key, tmp = !owned.has(tk) && temp[tk] > Date.now();
+    if(type === 'frame' && it.plans && !owned.has(tk)){
+      const left = tmp ? Math.ceil((temp[tk] - Date.now()) / 3600000) : 0;
+      const leftTxt = left > 48 ? `${Math.ceil(left / 24)} дн.` : `${left} ч`;
+      const opts = it.plans.map(p => `<option value="${p.days}" data-p="${p.price}">${p.days ? p.days + ' дней' : 'Навсегда'} - ${p.price}</option>`).join('');
+      return `${tmp ? `<div style="display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--dim)">Осталось ${leftTxt}${eq[type] !== it.key ? `<button type="button" class="btn2" style="width:auto;margin-left:auto;padding:6px 12px" data-eq="${type}" data-key="${it.key}">Надеть</button>` : ''}</div>` : ''}
+        <div style="display:flex;gap:8px"><select data-plan="${it.key}" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--edge);background:var(--slate-2);color:var(--ink);font:inherit">${opts}</select>
+        <button type="button" class="btn1" style="width:auto" data-buy="${type}" data-key="${it.key}">${tmp ? 'Продлить' : 'Купить'}</button></div>`;
+    }
     if(tmp && eq[type] !== it.key) return `<button type="button" class="btn2" data-eq="${type}" data-key="${it.key}">Надеть (из кейса, ${Math.ceil((temp[tk] - Date.now()) / 3600000)} ч)</button>`;
     if(!owned.has(tk) && !tmp) return `<button type="button" class="btn1" data-buy="${type}" data-key="${it.key}"${u.coins < it.price ? ' disabled' : ''}>Купить за ${it.price}</button>`;
     return eq[type] === it.key ? `<button type="button" class="btn2" data-eq="${type}" data-key="">Снять</button>` : `<button type="button" class="btn2" data-eq="${type}" data-key="${it.key}">Надеть</button>`;
   };
-  const card = (type, it, pv) => `<div class="shop-it">${pv}<div class="row2"><b>${esc(it.name)}</b>${u && eq[type] === it.key ? '<span class="on">Надето</span>' : `<span class="coins">${coinImg()}${it.price}</span>`}</div>${btn(type, it)}</div>`;
+  const card = (type, it, pv) => `<div class="shop-it">${pv}<div class="row2"><b>${esc(it.name)}</b>${u && eq[type] === it.key ? '<span class="on">Надето</span>' : `<span class="coins">${coinImg()}${it.plans ? 'от ' + it.plans[0].price : it.price}</span>`}</div>${btn(type, it)}</div>`;
   const grads = shop.items.gradient.map(it => card('gradient', it, `<div class="pv"><span class="gn" style="background-image:${it.css}">${esc(myName)}</span></div>`)).join('');
   const bgs = shop.items.bg.map(it => card('bg', it, `<div class="pv" style="background-image:url('${(THEMES[it.key] || {}).bg || ''}')"></div>`)).join('');
   const frames = shop.items.frame.map(it => card('frame', it, `<div class="pv"><img src="${bust(myName)}" alt="" style="outline:3px solid ${it.color};outline-offset:2px;border-radius:6px"></div>`)).join('');
@@ -2709,9 +2717,11 @@ function wireLots(){
 function wireShop(){
   app.querySelectorAll('[data-buy],[data-eq]').forEach(b => b.addEventListener('click', async () => {
     const buy = !!b.dataset.buy, type = b.dataset.buy || b.dataset.eq, key = b.dataset.key || null;
+    const plan = buy && app.querySelector(`[data-plan="${key}"]`), days = plan ? +plan.value : undefined;
+    if(plan && !confirm(`Купить рамку ${days ? 'на ' + days + ' дней' : 'навсегда'} за ${plan.selectedOptions[0].dataset.p}?`)) return;
     b.disabled = true;
     try{
-      const r = await fetch(API + '/api/shop/' + (buy ? 'buy' : 'equip'), {method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body: JSON.stringify({type, key})});
+      const r = await fetch(API + '/api/shop/' + (buy ? 'buy' : 'equip'), {method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body: JSON.stringify({type, key, days})});
       const data = await r.json();
       if(!r.ok) throw new Error(data.error);
       shop.me = data; me = {...(me || {}), ...data}; shopMsg = buy ? 'Куплено и надето' : (key ? 'Надето' : 'Снято');
