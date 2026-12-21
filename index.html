@@ -1723,7 +1723,7 @@ function gradHtml(){
     <input type="range" min="0" max="360" step="15" value="${ged.angle}" id="gdAng" class="gd-rng">
     <div class="gd-lbl">Готовые - для старта</div>
     <div class="gd-pres">${pre}<button type="button" class="gd-pre" data-grand><span style="background:conic-gradient(#ff1744,#ffea00,#00e676,#2979ff,#d500f9,#ff1744)"></span>Случайный</button></div>
-    <div class="rowf" style="margin-top:14px"><input id="gdName" placeholder="Название, например «Неон»" maxlength="24" value="${esc(ged.name)}"><input id="gdPrice" type="number" value="${ged.price}" style="max-width:140px" title="Цена"><button type="button" id="gdSave">${ged.key ? 'Сохранить' : 'Добавить в магазин'}</button>${ged.key ? '<button type="button" id="gdNew" class="ghost">Новый</button>' : ''}</div>
+    <div class="rowf" style="margin-top:14px"><input id="gdName" placeholder="Название, например «Неон»" maxlength="24" value="${esc(ged.name)}"><input id="gdPrice" type="number" value="${ged.price}" style="max-width:140px" title="Цена"><button type="button" class="tbtn" id="gdSave">${ged.key ? 'Сохранить' : 'Добавить в магазин'}</button>${ged.key ? '<button type="button" id="gdNew" class="tbtn ghost">Новый</button>' : ''}</div>
   </div>
   ${msg}
   <h2 class="sh">Свои градиенты</h2><div class="log">${list}</div>
@@ -1759,6 +1759,65 @@ document.addEventListener('click', async e => {
     else if(d.gtog) agr = (await admApi('grad/toggle', {key: d.gtog})).list;
     else if(d.grm){ if(!confirm('Удалить градиент? У тех, кто его купил, он тоже пропадёт.')) return; agr = (await admApi('grad/delete', {key: d.grm})).list; }
   }catch(err){ agrMsg = {ok:false, text: err.message}; }
+  admRefresh();
+});
+
+// ---------- редактор кейсов ----------
+let acs = null, acsMsg = null, ced = {id: null, name: '', price: 500, items: [{type: 'coins', min: 100, max: 300, weight: 50}]};
+const CDAYS = [[1, '1 день'], [3, '3 дня'], [7, '7 дней'], [15, '15 дней'], [30, '30 дней'], [0, 'Навсегда']];
+const inp = 'padding:9px;border-radius:8px;border:1px solid var(--edge);background:var(--slate-2);color:var(--ink);font:inherit';
+function casesHtml(){
+  if(!acs){ admApi('cases').then(d => { acs = d; admRefresh(); }).catch(e => { acs = {cases: [], items: {gradient: [], frame: [], bg: []}}; acsMsg = {ok: false, text: e.message}; admRefresh(); }); }
+  const d = acs || {cases: [], items: {gradient: [], frame: [], bg: []}};
+  const total = ced.items.reduce((n, it) => n + (+it.weight || 0), 0) || 1;
+  const row = (it, i) => {
+    const typeSel = `<select data-ci="${i}" data-cf="type" style="${inp};flex:0 0 auto">${[['coins', 'Монетки'], ['gradient', 'Градиент'], ['frame', 'Рамка'], ['bg', 'Фон']].map(([v, n]) => `<option value="${v}"${it.type === v ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+    const what = it.type === 'coins'
+      ? `от <input type="number" data-ci="${i}" data-cf="min" value="${it.min || ''}" style="${inp};flex:0 0 90px;width:90px"> до <input type="number" data-ci="${i}" data-cf="max" value="${it.max || ''}" style="${inp};flex:0 0 90px;width:90px">`
+      : `<select data-ci="${i}" data-cf="key" style="${inp};flex:1 1 180px;min-width:160px">${(d.items[it.type] || []).map(x => `<option value="${x.key}"${it.key === x.key ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+         <select data-ci="${i}" data-cf="days" style="${inp};flex:0 0 auto">${CDAYS.map(([v, n]) => `<option value="${v}"${+it.days === v ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+    return `<div class="rowf" style="margin-top:8px;align-items:center;flex-wrap:wrap">${typeSel}${what}
+      <span style="color:var(--dim)">шанс</span><input type="number" data-ci="${i}" data-cf="weight" value="${it.weight}" style="${inp};flex:0 0 80px;width:80px"><b style="width:56px;text-align:right">${Math.round((+it.weight || 0) / total * 1000) / 10}%</b>
+      <button type="button" class="tbtn ghost" data-cdel="${i}" title="Убрать">×</button></div>`;
+  };
+  const msg = acsMsg ? `<div class="msg ${acsMsg.ok ? 'ok' : 'err'}">${esc(acsMsg.text)}</div>` : '';
+  const list = d.cases.map(c => `<div><span><b>${esc(c.name)}</b> · ${c.price} · предметов: ${c.items.length}${c.hidden ? ' · <i>скрыт</i>' : ''}</span>
+      <span style="display:flex;gap:6px"><button type="button" data-cedit="${c.id}">Изменить</button><button type="button" data-ctog="${c.id}">${c.hidden ? 'Показать' : 'Скрыть'}</button><button type="button" data-crm="${c.id}">Удалить</button></span></div>`).join('') || '<div><span>Своих кейсов пока нет</span></div>';
+  return `<h2 class="sh" style="margin-top:0">${ced.id ? 'Изменить кейс' : 'Новый кейс'}</h2>
+  <div class="gd">
+    <div class="rowf"><input id="ceName" placeholder="Название кейса" maxlength="40" value="${esc(ced.name)}"><input id="cePrice" type="number" value="${ced.price}" style="max-width:140px" title="Цена"></div>
+    <div class="gd-lbl">Что может выпасть. Шанс - вес: проценты считаются сами. Градиенты «(только кейс)» - скрытые в редакторе градиентов, в магазине их не купить.</div>
+    ${ced.items.map(row).join('')}
+    <div class="rowf" style="margin-top:12px"><button type="button" id="ceAdd" class="tbtn ghost">+ Предмет</button><button type="button" class="tbtn" id="ceSave">${ced.id ? 'Сохранить' : 'Добавить кейс'}</button>${ced.id ? '<button type="button" id="ceNew" class="tbtn ghost">Новый</button>' : ''}</div>
+  </div>
+  ${msg}
+  <h2 class="sh">Кейсы</h2><div class="log">${list}</div>
+  <p style="color:var(--dim);font-size:13.5px">Если выпала вещь навсегда, которая у игрока уже есть, ему вернётся 85% цены кейса. Обычный кейс за 300 остаётся как был.</p>`;
+}
+const ceKeep = () => { const n = document.getElementById('ceName'), p = document.getElementById('cePrice'); if(n) ced.name = n.value; if(p) ced.price = +p.value || 0; };
+document.addEventListener('change', e => {
+  const el = e.target; if(!el.dataset || el.dataset.ci === undefined) return;
+  ceKeep();
+  const it = ced.items[+el.dataset.ci], f = el.dataset.cf;
+  it[f] = ['min', 'max', 'weight', 'days'].includes(f) ? +el.value : el.value;
+  if(f === 'type'){ const first = ((acs && acs.items[it.type]) || [])[0]; Object.assign(it, it.type === 'coins' ? {min: 100, max: 300} : {key: first ? first.key : '', days: 0}); }
+  admRefresh();
+});
+document.addEventListener('click', async e => {
+  const t = e.target.closest('#admCases,#ceAdd,#ceSave,#ceNew,[data-cdel],[data-cedit],[data-ctog],[data-crm]');
+  if(!t) return;
+  const d = t.dataset;
+  if(t.id === 'admCases'){ admSel = '__cases'; acs = null; acsMsg = null; admRefresh(); return; }
+  ceKeep();
+  if(t.id === 'ceAdd') ced.items.push({type: 'coins', min: 100, max: 300, weight: 10});
+  else if(d.cdel !== undefined){ ced.items.splice(+d.cdel, 1); }
+  else if(t.id === 'ceNew') ced = {id: null, name: '', price: 500, items: [{type: 'coins', min: 100, max: 300, weight: 50}]};
+  else if(d.cedit){ const c = acs.cases.find(x => x.id === d.cedit); ced = JSON.parse(JSON.stringify({id: c.id, name: c.name, price: c.price, items: c.items})); }
+  else try{
+    if(t.id === 'ceSave'){ acs = await admApi('cases', ced); acsMsg = {ok: true, text: ced.id ? 'Сохранено' : 'Кейс уже в магазине, во вкладке «Кейс»'}; ced = {id: null, name: '', price: 500, items: [{type: 'coins', min: 100, max: 300, weight: 50}]}; }
+    else if(d.ctog) acs = await admApi('cases/toggle', {id: d.ctog});
+    else if(d.crm){ if(!confirm('Удалить кейс?')) return; acs = await admApi('cases/delete', {id: d.crm}); }
+  }catch(err){ acsMsg = {ok: false, text: err.message}; }
   admRefresh();
 });
 
@@ -1833,6 +1892,7 @@ function adminPage(){
       <button type="button" class="adm-out" id="admBets">Ставки</button>
       <button type="button" class="adm-out" id="admMkt">Лоты и аукцион</button>
       <button type="button" class="adm-out" id="admGrad">Градиенты</button>
+      <button type="button" class="adm-out" id="admCases">Кейсы</button>
       <a class="adm-out" href="#/tournaments" style="text-decoration:none">Турниры</a>
       <button type="button" class="adm-out" id="admBackup">Скачать копию базы</button>
       <button type="button" class="adm-out" id="admOut">Выйти из панели</button>
@@ -1859,6 +1919,7 @@ function admEditHtml(){
   if(admSel === '__bets') return betsHtml();
   if(admSel === '__mkt') return mktHtml();
   if(admSel === '__grad') return gradHtml();
+  if(admSel === '__cases') return casesHtml();
   if(!admSel) return `<div class="adm-hint">Выбери игрока слева — тут можно сменить ник, поставить тир или убрать из топа.</div>`;
   const p = players.find(x => x.name.toLowerCase() === admSel.toLowerCase());
   const name = p ? p.name : admSel;
@@ -2564,7 +2625,7 @@ function shopPage(tab){
     return eq[type] === it.key ? `<button type="button" class="btn2" data-eq="${type}" data-key="">Снять</button>` : `<button type="button" class="btn2" data-eq="${type}" data-key="${it.key}">Надеть</button>`;
   };
   const card = (type, it, pv) => `<div class="shop-it">${pv}<div class="row2"><b>${esc(it.name)}</b>${u && eq[type] === it.key ? '<span class="on">Надето</span>' : `<span class="coins">${coinImg()}${it.plans ? 'от ' + it.plans[0].price : it.price}</span>`}</div>${btn(type, it)}</div>`;
-  const grads = shop.items.gradient.map(it => card('gradient', it, `<div class="pv"><span class="gn" style="background-image:${it.css}">${esc(myName)}</span></div>`)).join('');
+  const grads = shop.items.gradient.filter(it => !it.caseOnly || owned.has('gradient:' + it.key) || temp['gradient:' + it.key] > Date.now()).map(it => card('gradient', it, `<div class="pv"><span class="gn" style="background-image:${it.css}">${esc(myName)}</span></div>`)).join('');
   const bgs = shop.items.bg.map(it => card('bg', it, `<div class="pv" style="background-image:url('${(THEMES[it.key] || {}).bg || ''}')"></div>`)).join('');
   const frames = shop.items.frame.map(it => card('frame', it, `<div class="pv"><img src="${bust(myName)}" alt="" style="outline:3px solid ${it.color};outline-offset:2px;border-radius:6px"></div>`)).join('');
   return head + `${shopMsg ? `<div class="msg ok" style="margin:10px 0">${esc(shopMsg)}</div>` : ''}
@@ -2575,7 +2636,7 @@ function shopPage(tab){
 let caseRes = null, caseBusy = false;
 function caseBody(u){
   const res = caseRes ? `<div class="gm" style="margin-top:16px"><h2>${caseRes.coins && !caseRes.dup ? `+${caseRes.coins} монеток` : caseRes.dup ? `${esc(caseRes.dup)} уже есть` : esc(caseRes.name)}</h2>
-    <p>${caseRes.dup ? `Вместо него +${caseRes.coins} монеток` : caseRes.coins ? 'Монетки уже на балансе' : caseRes.perm ? 'Навсегда! Уже в магазине у тебя' : caseRes.err ? '' : 'На 1 день. Надень во вкладке «Магазин»'}</p></div>` : '';
+    <p>${caseRes.dup ? `Вместо него +${caseRes.coins} монеток` : caseRes.coins ? 'Монетки уже на балансе' : caseRes.perm ? 'Навсегда! Уже в магазине у тебя' : caseRes.err ? '' : `На ${caseRes.days || 1} ${(caseRes.days || 1) === 1 ? 'день' : 'дн.'}. Надень во вкладке «Магазин»`}</p></div>` : '';
   return `<div class="wallet"><div class="c3d"><div class="spin">${[0,1,2,3,4,5].map(i => `<img class="${i && i < 5 ? 'e' : ''}" src="${COIN}" alt="" style="transform:translateZ(${(i - 2.5) * 1.6}px)${i === 5 ? ' rotateY(180deg)' : ''}">`).join('')}</div></div>
     <div><small>Кейс</small><div class="big">300</div></div>
     <button type="button" class="btn1" id="caseGo" style="margin-left:auto"${u.coins < 300 || caseBusy ? ' disabled' : ''}>${coinImg()} Открыть за 300</button></div>
@@ -2586,7 +2647,15 @@ function caseBody(u){
     <div><span>Фон профиля на 1 день</span><span>15%</span></div>
     <div><span>150-550 монеток</span><span>8%</span></div>
     <div><span>Градиент ника навсегда</span><span>2%</span></div>
-  </div>`;
+  </div>` + customCases(u);
+}
+let ccases = null;
+function customCases(u){
+  if(!ccases){ fetch(API + '/api/cases').then(r => r.json()).then(d => { ccases = d.cases || []; if(location.hash.startsWith('#/shop/case')) router(); }).catch(() => { ccases = []; }); return ''; }
+  return ccases.map(c => `<div class="wallet" style="margin-top:26px"><div><small>Кейс</small><div class="big" style="font-size:26px">${esc(c.name)}</div></div>
+      <button type="button" class="btn1" data-case="${c.id}" style="margin-left:auto"${u.coins < c.price || caseBusy ? ' disabled' : ''}>${coinImg()} Открыть за ${c.price}</button></div>
+    <div class="log">${c.drops.map(d => `<div><span>${esc(d.name)}</span><span>${d.chance}%</span></div>`).join('')}</div>
+    <p style="color:var(--dim);font-size:13.5px;margin:6px 0 0">Выпала вещь навсегда, которая уже есть - вернём 85% цены кейса.</p>`).join('');
 }
 let pred = null, predMsg = '';
 function predictBody(u){
@@ -2621,9 +2690,10 @@ function seasonBody(u){
   <h2 class="sh">Топ месяца</h2><div class="log">${rows}</div>`;
 }
 document.addEventListener('click', async e => {
-  if(e.target.closest('#caseGo')){
+  if(e.target.closest('#caseGo,[data-case]')){
+    const cid = (e.target.closest('[data-case]') || {dataset: {}}).dataset.case;
     caseBusy = true; router();
-    try{ const r = await fetch(API + '/api/case', {method:'POST', credentials:'include'}); const d = await r.json(); if(!r.ok) throw new Error(d.error); caseRes = d; shop.me = d.me; me = {...me, ...d.me}; renderAuth(); }
+    try{ const r = await fetch(API + '/api/case', {method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body: JSON.stringify(cid ? {id: cid} : {})}); const d = await r.json(); if(!r.ok) throw new Error(d.error); caseRes = d; shop.me = d.me; me = {...me, ...d.me}; renderAuth(); }
     catch(err){ caseRes = {name: err.message, coins: 0, err: true}; }
     caseBusy = false; router(); return;
   }
