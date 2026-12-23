@@ -1781,7 +1781,7 @@ function casesHtml(){
       <button type="button" class="tbtn ghost" data-cdel="${i}" title="Убрать">×</button></div>`;
   };
   const msg = acsMsg ? `<div class="msg ${acsMsg.ok ? 'ok' : 'err'}">${esc(acsMsg.text)}</div>` : '';
-  const list = d.cases.map(c => `<div><span><b>${esc(c.name)}</b> · ${c.price} · предметов: ${c.items.length}${c.hidden ? ' · <i>скрыт</i>' : ''}</span>
+  const list = d.cases.map(c => `<div><span><b>${esc(c.name)}</b> · ${c.price} · предметов: ${c.items.length} · открыли ${c.opened || 0} раз${c.hidden ? ' · <i>скрыт</i>' : ''}</span>
       <span style="display:flex;gap:6px"><button type="button" data-cedit="${c.id}">Изменить</button><button type="button" data-ctog="${c.id}">${c.hidden ? 'Показать' : 'Скрыть'}</button><button type="button" data-crm="${c.id}">Удалить</button></span></div>`).join('') || '<div><span>Своих кейсов пока нет</span></div>';
   return `<h2 class="sh" style="margin-top:0">${ced.id ? 'Изменить кейс' : 'Новый кейс'}</h2>
   <div class="gd">
@@ -2652,7 +2652,7 @@ function caseBody(u){
 let ccases = null;
 function customCases(u){
   if(!ccases){ fetch(API + '/api/cases').then(r => r.json()).then(d => { ccases = d.cases || []; if(location.hash.startsWith('#/shop/case')) router(); }).catch(() => { ccases = []; }); return ''; }
-  return ccases.map(c => `<div class="wallet" style="margin-top:26px"><div><small>Кейс</small><div class="big" style="font-size:26px">${esc(c.name)}</div></div>
+  return ccases.map(c => `<div class="wallet" style="margin-top:26px"><div><small>Кейс · открыли ${c.opened} раз</small><div class="big" style="font-size:26px">${esc(c.name)}</div></div>
       <button type="button" class="btn1" data-case="${c.id}" style="margin-left:auto"${u.coins < c.price || caseBusy ? ' disabled' : ''}>${coinImg()} Открыть за ${c.price}</button></div>
     <div class="log">${c.drops.map(d => `<div><span>${esc(d.name)}</span><span>${d.chance}%</span></div>`).join('')}</div>
     <p style="color:var(--dim);font-size:13.5px;margin:6px 0 0">Выпала вещь навсегда, которая уже есть - вернём 85% цены кейса.</p>`).join('');
