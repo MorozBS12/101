@@ -848,6 +848,18 @@ body{background:var(--ground);background-image:none}
 .tm-pick button.on{box-shadow:none;border-color:var(--up);background:none}
 .blk .rk{font-family:var(--u);font-weight:900}
 @media(max-width:560px){.rtabs a{font-size:10.5px;padding:10px 2px;white-space:nowrap;letter-spacing:0}.col-hd{font-size:17px}}
+/* Новый год 2027: баннер на главной, сам пропадает после 15 января */
+.ny{margin-top:20px;border:2px solid var(--edge);background:#0b1430;overflow:hidden}
+.ny[hidden]{display:none}
+.ny-pic{position:relative;aspect-ratio:12/5;max-height:440px;width:100%;cursor:pointer;overflow:hidden}
+.ny-pic img{width:100%;height:100%;object-fit:cover;object-position:50% 62%}
+.ny-pic canvas{position:absolute;inset:0;width:100%;height:100%}
+.ny-bar{display:flex;align-items:center;justify-content:space-between;gap:10px 24px;flex-wrap:wrap;padding:14px 20px;background:#131417}
+.ny-bar b{font-family:var(--u);font-weight:900;font-size:clamp(18px,2.2vw,26px);line-height:1.1;letter-spacing:-.02em}
+.ny-t{display:flex;gap:18px;font-size:14px;color:var(--dim)}
+.ny-t span{display:flex;align-items:baseline;gap:6px}
+.ny-t i{font-style:normal;font-family:var(--u);font-weight:900;font-size:clamp(20px,2.4vw,28px);line-height:1;color:#f7c04a;font-variant-numeric:tabular-nums;min-width:1.5em;text-align:right}
+@media(max-width:560px){.ny-pic{aspect-ratio:1.16}.ny-pic img{object-position:50% 45%}.ny-bar{padding:12px 14px}.ny-t{gap:14px}.ny-t i{text-align:left;min-width:0}}
 </style>
 </head>
 <body>
@@ -873,6 +885,10 @@ body{background:var(--ground);background-image:none}
       <div class="sug" id="sug" hidden></div>
     </div>
   </div>
+  <section class="ny" id="ny" hidden aria-label="Новый год 2027">
+    <div class="ny-pic" id="nyPic" title="Нажми, чтобы запустить салют"></div>
+    <div class="ny-bar"><b id="nyH"></b><div class="ny-t" id="nyT"></div></div>
+  </section>
   <div id="app"><div class="nores">Загрузка тир-листа…</div></div>
   <noscript><div class="nores">Включи JavaScript в браузере, чтобы увидеть тир-лист.</div></noscript>
 </main>
@@ -3085,6 +3101,61 @@ setTimeout(function(){
   var a = document.getElementById('app');
   if(a) a.innerHTML = '<div class="nores">Сайт не смог запуститься в этом браузере. Обнови браузер или открой ссылку в Chrome.</div>';
 }, 8000);
+</script>
+<script>
+/* Новый год 2027: отсчёт по часам посетителя, снег и салют поверх картинки. Нажатие запускает салют */
+(function(){
+  var NY = new Date(2027, 0, 1), END = new Date(2027, 0, 16);
+  var box = document.getElementById('ny'), pic = document.getElementById('nyPic'), H = document.getElementById('nyH'), T = document.getElementById('nyT'), q = document.getElementById('q');
+  if(new Date() >= END) return;
+  var calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var home = function(){ var h = location.hash.replace(/^#\/?/, ''); return !h && !(q && q.value.trim()); };
+  var cv, cx, w, h, snow = [], bits = [], raf = 0, last = 0, next = 0, seen = true, party = 0, was = null;
+  var COL = ['255,196,84', '255,92,92', '110,180,255', '190,130,255', '120,235,150'];
+  var rnd = function(a, b){ return a + Math.random() * (b - a); };
+  function size(){
+    if(!cv) return;
+    var d = Math.min(2, devicePixelRatio || 1); w = pic.clientWidth; h = pic.clientHeight; cv.width = w * d; cv.height = h * d; cx.setTransform(d, 0, 0, d, 0, 0);
+    snow = Array.from({length: Math.round(w / 9)}, function(){ return {x: rnd(0, w), y: rnd(0, h), s: rnd(1.5, 4), v: rnd(18, 46), p: rnd(0, 6)}; });
+  }
+  function burst(x, y){
+    if(bits.length > 1400) return;
+    var c = COL[Math.floor(Math.random() * COL.length)], n = w < 500 ? 70 : 110, r = Math.min(w, h * 1.6) * rnd(.2, .3);
+    for(var i = 0; i < n; i++){ var a = Math.random() * 6.283, k = Math.sqrt(Math.random()) * r; bits.push({x: x, y: y, vx: Math.cos(a) * k * 1.7, vy: Math.sin(a) * k * 1.7, t: 0, l: rnd(1, 1.8), c: c, s: rnd(2, 4)}); }
+  }
+  function frame(now){
+    raf = 0; if(!seen || box.hidden || document.hidden) return;
+    var dt = Math.min(.05, (now - last) / 1000 || 0); last = now; cx.clearRect(0, 0, w, h);
+    if(now > next){ burst(rnd(w * .12, w * .8), rnd(h * .1, h * .36)); next = now + (now < party ? rnd(180, 480) : rnd(1800, 3600)); }
+    cx.fillStyle = 'rgba(255,255,255,.85)';
+    snow.forEach(function(f){ f.y += f.v * dt; f.x += Math.sin(now / 1400 + f.p) * 9 * dt; if(f.y > h){ f.y = -5; f.x = rnd(0, w); } cx.fillRect(f.x, f.y, f.s, f.s); });
+    cx.globalCompositeOperation = 'lighter';
+    bits = bits.filter(function(b){ return (b.t += dt) < b.l; });
+    bits.forEach(function(b){ var d = Math.pow(.12, dt); b.vx *= d; b.vy = b.vy * d + 46 * dt; b.x += b.vx * dt; b.y += b.vy * dt; var a = 1 - b.t / b.l; cx.fillStyle = 'rgba(' + b.c + ',' + (a * .22) + ')'; cx.fillRect(b.x - b.s, b.y - b.s, b.s * 3, b.s * 3); cx.fillStyle = 'rgba(' + b.c + ',' + a + ')'; cx.fillRect(b.x, b.y, b.s, b.s); });
+    cx.globalCompositeOperation = 'source-over'; go();
+  }
+  function go(){ if(!raf && cv && seen && !box.hidden && !document.hidden) raf = requestAnimationFrame(frame); }
+  function build(){
+    if(pic.firstChild) return;
+    pic.innerHTML = '<picture><source media="(max-width:560px)" srcset="bg/ny-tall.jpg"><img src="bg/ny-wide.jpg" alt="Золотые цифры 2027 в снегу, ёлка, подарки и салют"></picture>';
+    pic.firstChild.style.display = 'contents';
+    if(calm) return;
+    cv = document.createElement('canvas'); cx = cv.getContext('2d'); pic.appendChild(cv); size(); addEventListener('resize', size);
+    pic.addEventListener('click', function(ev){ var r = pic.getBoundingClientRect(); burst(ev.clientX - r.left, ev.clientY - r.top); go(); });
+    if('IntersectionObserver' in window) new IntersectionObserver(function(v){ seen = v[v.length - 1].isIntersecting; go(); }).observe(pic);
+  }
+  var pl = function(n, a, b, c){ var x = n % 100, y = n % 10; return x > 10 && x < 20 ? c : y === 1 ? a : y > 1 && y < 5 ? b : c; };
+  function tick(){
+    var s = Math.ceil((NY - Date.now()) / 1000), on = s <= 0;
+    if(on !== was){ if(on && was === false) party = performance.now() + 60000, next = 0; was = on; H.textContent = on ? 'С Новым 2027 годом!' : 'До Нового года'; if(on) T.textContent = 'Высоких тиров и побед в новом году'; }
+    if(on) return;
+    var hh = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60, ss = s % 60;
+    T.innerHTML = [[hh, pl(hh, 'час', 'часа', 'часов')], [mm, 'мин'], [ss, 'сек']].map(function(x){ return '<span><i>' + (x[0] < 10 ? '0' : '') + x[0] + '</i>' + x[1] + '</span>'; }).join('');
+  }
+  function sync(){ box.hidden = !home(); if(!box.hidden){ build(); if(cv && !w) size(); go(); } }
+  tick(); sync(); setInterval(tick, 1000);
+  addEventListener('hashchange', sync); document.addEventListener('visibilitychange', go); if(q) q.addEventListener('input', sync);
+})();
 </script>
 </body>
 </html>
