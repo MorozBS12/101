@@ -3103,9 +3103,9 @@ setTimeout(function(){
 }, 8000);
 </script>
 <script>
-/* Новый год 2027: отсчёт по часам посетителя, снег и салют поверх картинки. Нажатие запускает салют */
+/* Новый год 2027: отсчёт до полуночи по Москве, снег и салют поверх картинки. Нажатие запускает салют */
 (function(){
-  var NY = new Date(2027, 0, 1), END = new Date(2027, 0, 16);
+  var NY = new Date('2027-01-01T00:00:00+03:00'), END = new Date('2027-01-16T00:00:00+03:00');
   var box = document.getElementById('ny'), pic = document.getElementById('nyPic'), H = document.getElementById('nyH'), T = document.getElementById('nyT'), q = document.getElementById('q');
   if(new Date() >= END) return;
   var calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -3147,7 +3147,7 @@ setTimeout(function(){
   var pl = function(n, a, b, c){ var x = n % 100, y = n % 10; return x > 10 && x < 20 ? c : y === 1 ? a : y > 1 && y < 5 ? b : c; };
   function tick(){
     var s = Math.ceil((NY - Date.now()) / 1000), on = s <= 0;
-    if(on !== was){ if(on && was === false) party = performance.now() + 60000, next = 0; was = on; H.textContent = on ? 'С Новым 2027 годом!' : 'До Нового года'; if(on) T.textContent = 'Высоких тиров и побед в новом году'; }
+    if(on !== was){ if(on && was === false) party = performance.now() + 60000, next = 0; was = on; H.textContent = on ? 'С Новым 2027 годом!' : 'До Нового года по МСК'; if(on) T.textContent = 'Высоких тиров и побед в новом году'; }
     if(on) return;
     var hh = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60, ss = s % 60;
     T.innerHTML = [[hh, pl(hh, 'час', 'часа', 'часов')], [mm, 'мин'], [ss, 'сек']].map(function(x){ return '<span><i>' + (x[0] < 10 ? '0' : '') + x[0] + '</i>' + x[1] + '</span>'; }).join('');
